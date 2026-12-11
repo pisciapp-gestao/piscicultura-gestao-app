@@ -1618,3 +1618,46 @@ body[data-pagina="placa"] #root > .carregando { margin: 1rem; }
 .placa-oferta p { margin: 0 0 .7rem; }
 .placa-oferta p:last-child { margin-bottom: 0; }
 .cli-tags { display: flex; flex-direction: column; align-items: flex-end; gap: .3rem; }
+
+/* administrador sem fazenda própria (11/12/2026): painel em branco e verde (pedido do Hugo) */
+.cli-sec-cab { display: flex; align-items: baseline; gap: .6rem; margin: 1.6rem 0 .7rem; }
+.cli-sec-cab h2 { font-size: 1.1rem; margin: 0; }
+.cli-sec-cab span { color: var(--ok); font-size: .85rem; font-weight: 600; }
+.cli-kpis .kpi { background: #fff; box-shadow: inset 0 0 0 1px #e1ebe4; }
+.cli-kpis .kpi.alerta { background: var(--ok-tinta); box-shadow: none; }
+.cli-kpis .kpi.alerta span, .cli-kpis .kpi.alerta b { color: #fff; }
+.cli-prob-grade { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+.cli-prob { background: #fff; border-radius: var(--r-cartao, 14px); box-shadow: inset 0 0 0 1px #e1ebe4; padding: 1rem 1.1rem .9rem; display: flex; flex-direction: column; gap: .55rem; border-top: 4px solid #b9dcc6; }
+.cli-prob.erro { border-top-color: var(--ok-tinta); }
+.cli-prob header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.cli-prob header b { font-size: 1rem; color: var(--tinta, #14251c); }
+.cli-urgente { font-style: normal; font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: var(--ok-tinta); color: #fff; padding: .15rem .5rem; border-radius: 999px; }
+.cli-prob ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; flex: 1; }
+.cli-prob li { position: relative; padding-left: 1rem; font-size: .9rem; color: #33463b; line-height: 1.35; }
+.cli-prob li::before { content: ""; position: absolute; left: 0; top: .45em; width: .45rem; height: .45rem; border-radius: 50%; background: #9fd0b2; }
+.cli-prob li.erro { color: var(--ok-tinta); font-weight: 600; }
+.cli-prob li.erro::before { background: var(--ok-tinta); }
+.cli-prob footer { display: flex; align-items: center; gap: .9rem; padding-top: .6rem; border-top: 1px solid #edf3ef; }
+.cli-prob footer .link { color: var(--ok); font-weight: 600; text-decoration: none; }
+.cli-tudo-ok { display: flex; align-items: center; gap: .8rem; padding: 1rem 1.2rem; margin: 1.4rem 0; border-radius: var(--r-cartao, 14px); background: #fff; box-shadow: inset 0 0 0 1px #e1ebe4; color: var(--ok-tinta); }
+.cli-tudo-ok div { display: flex; flex-direction: column; } .cli-tudo-ok span { color: #4a6355; font-size: .9rem; }
+/* cartões das fazendas: brancos, números numa faixa verde-clara, avisos discretos */
+.cli-card { box-shadow: inset 0 0 0 1px #e1ebe4; }
+.cli-card .tag, .cli-card .tag.erro, .cli-card .tag.alerta { background: var(--ok-bg); color: var(--ok-tinta); box-shadow: none; }
+.cli-aviso, .cli-aviso.erro { background: transparent; box-shadow: none; padding: 0 0 0 .9rem; position: relative; color: #33463b; border-radius: 0; }
+.cli-aviso::before { content: ""; position: absolute; left: 0; top: .42em; width: .42rem; height: .42rem; border-radius: 50%; background: #9fd0b2; }
+.cli-aviso.erro { color: var(--ok-tinta); font-weight: 600; } .cli-aviso.erro::before { background: var(--ok-tinta); }
+.cli-avisos { gap: .3rem 1rem; }
+.cli-card .cli-nums { background: #f3f8f5; border-radius: 10px; padding: .8rem .9rem; }
+/* a regra geral .erro (caixa rosa) não vale dentro do painel do administrador */
+.cli-prob li.erro, .cli-aviso.erro { background: none; margin: 0; border-radius: 0; font-size: .9rem; }
+.cli-prob li.erro { padding: 0 0 0 1rem; }
+.cli-aviso.erro { padding: 0 0 0 .9rem; font-size: .8rem; }
+.cli-prob.erro { background: #fff; padding: 1rem 1.1rem .9rem; margin: 0; font-size: inherit; color: inherit; border-radius: var(--r-cartao, 14px); }
+.cli-card .tag, .cli-card .tag.erro, .cli-card .tag.alerta { font-size: .8rem; padding: .2rem .6rem; margin: 0; }
+.cli-avisos { align-items: baseline; }
+@media (max-width: 899px) {
+  .cli-kpis .kpi.alerta { grid-column: 1 / -1; order: -1; }
+  .cli-sec-cab { flex-direction: column; gap: .15rem; }
+  .cli-prob-grade { gap: .7rem; }
+}

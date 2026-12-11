@@ -73,9 +73,13 @@ def varrer(pg, onde):
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(**LANCAR)
-    for papel in ['dono', 'gerente', 'funcionario']:
+    # administrador não tem fazenda própria (11/12/2026): as telas de fazenda são varridas com dono/gerente/funcionário;
+    # o painel do administrador (#/admin e #/clientes), numa passada à parte como administrador
+    for papel in ['dono', 'gerente', 'funcionario', 'administrador']:
+        RPC['eh_admin'] = papel == 'administrador'
+        rotas = ['#/admin', '#/clientes', '#/pendencias'] if papel == 'administrador' else ROTAS
         ctx = b.new_context(reduced_motion='reduce', viewport={'width': 390, 'height': 844}); pg = ctx.new_page()
-        perfil = {'id': U, 'nome': P(3), 'papel': papel, 'fazenda_id': F, 'ativo': True, 'fazendas': {'nome': P(2)}}
+        perfil = {'id': U, 'nome': P(3), 'papel': 'dono' if papel == 'administrador' else papel, 'fazenda_id': F, 'ativo': True, 'fazendas': {'nome': P(2)}}
         pg.on('pageerror', lambda e: erros.append(f'{papel}: ERRO JS {e}'))
         pg.on('dialog', lambda d: (furos.append(f'{papel}: abriu um alert/confirm do navegador: {d.message[:60]}'), d.dismiss()))
         def rota(route, req, perfil=perfil):
@@ -99,7 +103,7 @@ with sync_playwright() as pw:
         s = {'access_token': 'x', 'refresh_token': 'y', 'token_type': 'bearer', 'expires_in': 2592000, 'expires_at': int(time.time()) + 2592000, 'user': {'id': U, 'aud': 'authenticated', 'email': 'a@b.c'}}
         pg.add_init_script(f"localStorage.setItem('sb-ppvliseblxpsepmeknnl-auth-token', {json.dumps(json.dumps(s))});")
         pg.goto(BASE + '#/'); pg.wait_for_selector('nav.abas', timeout=20000)
-        for r in ROTAS:
+        for r in rotas:
             pg.goto(BASE + r); pg.wait_for_timeout(1300); varrer(pg, f'{papel} {r}')
         # menus e janelas que só aparecem ao tocar
         pg.goto(BASE + '#/'); pg.wait_for_timeout(1000)

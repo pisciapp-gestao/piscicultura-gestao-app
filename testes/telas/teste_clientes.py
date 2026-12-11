@@ -80,10 +80,25 @@ def cartao(pg, fid): return pg.locator(f'.cli-card[data-faz="{fid}"]')
 with sync_playwright() as pw:
     for nome, vp in [('celular', {'width': 390, 'height': 844}), ('pc', {'width': 1366, 'height': 900})]:
         b, pg, est = abrir(pw, vp)
-        pg.goto(BASE + '#/'); pg.wait_for_selector('#view', timeout=20000); pg.wait_for_timeout(1200)
-        botao = pg.locator('.btn-clientes-ic:visible' if nome == 'celular' else '.btn-clientes:visible')
-        checa(botao.count() == 1, f'{nome}: administrador tem o botão "Fazendas dos clientes" sempre à vista ({"topo" if nome == "celular" else "lateral"})')
-        botao.first.click(); pg.wait_for_selector('.cli-card', timeout=20000); pg.wait_for_timeout(500)
+        # administrador não tem fazenda própria (11/12/2026): abre direto nas fazendas dos clientes
+        pg.goto(BASE + '#/'); pg.wait_for_selector('.cli-card', timeout=20000); pg.wait_for_timeout(500)
+        checa(pg.evaluate('location.hash') == '#/clientes', f'{nome}: administrador abre direto em "Fazendas dos clientes"')
+        menu = pg.eval_on_selector_all('.abas:visible a, .lateral:visible > nav:not(.lat-atalhos) a', 'l => l.map((a) => a.innerText.trim())')
+        checa(menu == ['Fazendas', 'Administração'], f'{nome}: menu só com Fazendas e Administração (sem Hoje/Tanques/Relatórios/Fazenda própria): {menu}')
+        checa(pg.locator('.btn-clientes:visible, .btn-clientes-ic:visible, #lat-atalhos, #lat-hoje').count() == 0, f'{nome}: sem atalhos nem resumo de fazenda própria')
+        for h in ['#/tanques', '#/relatorio', '#/estoque', '#/mais']:
+            pg.goto(BASE + h); pg.wait_for_timeout(600)
+            checa(pg.evaluate('location.hash') == '#/clientes', f'{nome}: {h} leva para as fazendas dos clientes')
+        pg.wait_for_selector('.cli-card', timeout=20000); pg.wait_for_timeout(300)
+        # "O que está dando errado": todos os problemas de todas as fazendas, os graves primeiro
+        probs = pg.eval_on_selector_all('.cli-prob', 'l => l.map((x) => [x.classList.contains("erro"), x.innerText])')
+        txt = ' | '.join(t for _, t in probs)
+        checa(len(probs) == 3 and pg.locator('.cli-prob li').count() >= 5, f'{nome}: um cartão por fazenda com problema, com todos os problemas dela')
+        checa('Urgente' in pg.inner_text('.cli-prob.erro >> nth=0') or 'URGENTE' in pg.inner_text('.cli-prob.erro >> nth=0'), f'{nome}: fazenda com problema grave tem a etiqueta "Urgente"')
+        checa(len(probs) >= 3 and 'Oxigênio baixo: 3,1 mg/L (Tanque 2)' in txt and 'Mensalidade vencida' in txt and 'Estoque de ração negativo' in txt and 'Parada há 10 dias' in txt, f'{nome}: lista "O que está dando errado" junta os problemas das fazendas')
+        graves = [e for e, _ in probs]
+        checa(graves == sorted(graves, reverse=True) and graves[0], f'{nome}: problemas graves (vermelhos) primeiro')
+        checa(pg.locator('.cli-prob', has_text='Fazenda São Carlos').filter(has_text='Oxigênio').locator('[data-suporte]').count() == 1, f'{nome}: cada problema tem "Abrir fazenda"')
         t = pg.inner_text('#view')
         checa('15.500' in t and '11,3 t' in t, f'{nome}: totais de todas as fazendas (peixes 15.500, biomassa 11,3 t)')
         a = cartao(pg, FA).inner_text()
@@ -112,6 +127,8 @@ with sync_playwright() as pw:
         checa(len(ent) == 1 and ent[0][1] == {'p_fazenda': FA, 'p_motivo': 'conferir oxigênio'}, f'{nome}: entra como suporte na São Carlos direto da lista')
         f = pg.locator('.faixa-suporte:visible').first
         checa('Trocar de fazenda' in f.inner_text(), f'{nome}: faixa do suporte tem "Trocar de fazenda"')
+        menu = pg.eval_on_selector_all('.abas:visible a, .lateral:visible > nav:not(.lat-atalhos) a', 'l => l.map((a) => a.innerText.trim())')
+        checa(menu == ['Hoje', 'Tanques', 'Relatórios', 'Fazenda'], f'{nome}: em suporte, menu completo da fazenda do cliente: {menu}')
         f.locator('a', has_text='Trocar de fazenda').click(); pg.wait_for_selector('.cli-card', timeout=20000); pg.wait_for_timeout(500)
         c = cartao(pg, FA).inner_text()
         checa('Você está aqui' in c and 'Sair do suporte' in c, f'{nome}: na lista, a fazenda atual aparece marcada com "Sair do suporte"')
@@ -121,7 +138,8 @@ with sync_playwright() as pw:
         checa(est['sup'] and est['sup']['fazenda_id'] == FB, f'{nome}: troca direto para outra fazenda')
         pg.goto(BASE + '#/clientes'); pg.wait_for_selector('.cli-card', timeout=20000)
         cartao(pg, FB).locator('[data-sair]').click(); pg.wait_for_function("() => !document.querySelector('.faixa-suporte')", timeout=20000)
-        checa(est['sup'] is None, f'{nome}: "Sair do suporte" pela lista volta para a própria fazenda')
+        pg.wait_for_selector('.cli-card', timeout=20000)
+        checa(est['sup'] is None and pg.evaluate('location.hash') == '#/clientes', f'{nome}: "Sair do suporte" volta para as fazendas dos clientes (sem fazenda própria)')
         # ficha e cobrança abre a ficha certa no painel
         pg.goto(BASE + '#/clientes'); pg.wait_for_selector('.cli-card', timeout=20000)
         cartao(pg, FB).locator('a', has_text='Ficha').click(); pg.wait_for_selector('.adm-ficha', timeout=20000)
@@ -149,9 +167,20 @@ with sync_playwright() as pw:
     b, pg, est = abrir(pw, {'width': 390, 'height': 844}, sql42=False)
     pg.goto(BASE + '#/clientes'); pg.wait_for_selector('.cli-card', timeout=20000)
     t = pg.inner_text('#view')
-    checa('sql/42' in t and pg.locator('.cli-card').count() == 3 and pg.locator('[data-suporte]').count() == 3, 'sem o sql/42: aviso, lista e botões de suporte')
+    checa('sql/42' in t and pg.locator('.cli-card').count() == 3 and pg.locator('.cli-card [data-suporte]').count() == 3, 'sem o sql/42: aviso, lista e botões de suporte')
     checa(not est['erros'], 'sem o sql/42: sem erro de JavaScript')
     b.close()
+    # nenhuma fazenda com problema: aviso de tudo certo
+    salvo = [dict(x) for x in FAZENDAS], [dict(x) for x in ACOMP]
+    for x in FAZENDAS: x['plano'] = PL('ativo'); x['bloqueada'] = False
+    for a in ACOMP: a.update({'oxigenio_mgl': None, 'estoque_kg': 99999, 'mortos_7d': 0, 'ultima_atividade': ISO(-600)})
+    b, pg, est = abrir(pw, {'width': 390, 'height': 844})
+    est_cob = None
+    pg.route('**/rpc/admin_cobrancas', lambda r: r.fulfill(status=200, content_type='application/json', body='[]'))
+    pg.goto(BASE + '#/clientes'); pg.wait_for_selector('.cli-card', timeout=20000); pg.wait_for_timeout(400)
+    checa(pg.locator('.cli-prob').count() == 0 and 'Nada dando errado agora' in pg.inner_text('#view'), 'sem problemas: mostra "Nada dando errado agora"')
+    b.close()
+    FAZENDAS[:] = salvo[0]; ACOMP[:] = salvo[1]
     # quem não é administrador
     b, pg, est = abrir(pw, {'width': 390, 'height': 844}, admin=False)
     pg.goto(BASE + '#/'); pg.wait_for_selector('#view', timeout=20000); pg.wait_for_timeout(1000)

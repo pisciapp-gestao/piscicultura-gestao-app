@@ -67,9 +67,9 @@ def abrir(pw, admin=True, bloqueada=False):
 errs = []
 with sync_playwright() as pw:
     b, pg, est = abrir(pw)
-    pg.goto(BASE + '#/mais'); pg.wait_for_selector('a[href="#/admin"]', timeout=20000)
-    checa(True, 'administrador: "Administração do sistema" aparece em Mais')
-    pg.click('a[href="#/admin"]'); pg.wait_for_selector('.adm-faz', timeout=15000)
+    pg.goto(BASE + '#/mais'); pg.wait_for_selector('a[href="#/admin"]:visible', timeout=20000)
+    checa(True, 'administrador: "Administração" fica no menu (sem fazenda própria)')
+    pg.click('a[href="#/admin"]:visible'); pg.wait_for_selector('.adm-faz', timeout=15000)
     t = pg.inner_text('#view')
     checa(pg.locator('.adm-faz').count() == 3 and 'ana@sol.com' in t and '4 em uso' in t, 'fazendas: lista as 3, com e-mail do dono e tanques em uso')
     checa('Em teste até 31/10/2026' in t and 'Pagante até 01/01/2027' in t and 'Bloqueada' in t, 'fazendas: situação de cada uma (teste, pagante, bloqueada)')

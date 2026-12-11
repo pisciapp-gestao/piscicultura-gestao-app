@@ -67,7 +67,7 @@ with sync_playwright() as pw:
     for nome, vp in [('celular', {'width': 390, 'height': 844}), ('pc', {'width': 1366, 'height': 900})]:
         b, pg, est = abrir(pw, vp)
         pg.goto(BASE + '#/admin'); pg.wait_for_selector('.adm-faz', timeout=20000)
-        checa('Fazenda do Hugo' in topo(pg) and faixa(pg).count() == 0, f'{nome}: fora do suporte, a própria fazenda e sem faixa')
+        checa('PisciApp' in topo(pg) and 'Fazenda do Hugo' not in topo(pg) and faixa(pg).count() == 0, f'{nome}: fora do suporte, painel do administrador (sem fazenda própria) e sem faixa')
         pg.click(f'[data-abrir="{FB}"]'); pg.wait_for_selector('#adm-acessos li', timeout=15000)
         checa('cliente pediu ajuda no estoque' in pg.inner_text('#adm-acessos'), f'{nome}: ficha do cliente mostra os acessos do suporte')
         pg.click(f'[data-suporte="{FB}"]'); pg.wait_for_selector('.dialogo', timeout=5000)
@@ -89,14 +89,14 @@ with sync_playwright() as pw:
         checa(pg.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'{nome}: sem rolar para os lados em suporte')
         faixa(pg).locator('[data-sair-suporte]').click(); pg.wait_for_selector('.dialogo', timeout=5000); pg.click('.dialogo [data-ok]')
         pg.wait_for_function("() => !document.querySelector('.faixa-suporte') && document.getElementById('view')", timeout=20000); pg.wait_for_timeout(800)
-        checa(any(r[0] == 'admin_sair_suporte' for r in est['rpc']) and 'Fazenda do Hugo' in topo(pg), f'{nome}: sair do suporte volta para a própria fazenda')
+        checa(any(r[0] == 'admin_sair_suporte' for r in est['rpc']) and 'PisciApp' in topo(pg) and pg.evaluate('location.hash') == '#/clientes', f'{nome}: sair do suporte volta para as fazendas dos clientes')
         # tempo vencido com o app aberto: volta sozinho
         est['rpc'].clear()
         pg.goto(BASE + '#/admin'); pg.wait_for_selector('.adm-faz', timeout=15000); pg.click(f'[data-abrir="{FB}"]'); pg.wait_for_selector(f'[data-suporte="{FB}"]', timeout=15000); pg.click(f'[data-suporte="{FB}"]')
         pg.fill('.dialogo input', 'teste do tempo'); pg.click('.dialogo button[type=submit]'); pg.wait_for_selector('.faixa-suporte:visible', timeout=20000)
         est['venceu'] = True; pg.reload(); pg.wait_for_timeout(600)
         pg.wait_for_function("() => !document.querySelector('.faixa-suporte') && document.getElementById('view')", timeout=20000); pg.wait_for_timeout(600)
-        checa(any(r[0] == 'admin_sair_suporte' for r in est['rpc']) and 'Fazenda do Hugo' in topo(pg), f'{nome}: suporte vencido (2 horas) volta sozinho para a própria fazenda')
+        checa(any(r[0] == 'admin_sair_suporte' for r in est['rpc']) and 'PisciApp' in topo(pg) and pg.evaluate('location.hash') == '#/clientes', f'{nome}: suporte vencido (2 horas) volta sozinho para as fazendas dos clientes')
         est['venceu'] = False
         checa(not est['erros'], f'{nome}: nenhum erro de JavaScript' + ('' if not est['erros'] else ': ' + ' | '.join(est['erros'][:3])))
         checa(not est['fora'], f'{nome}: nenhuma requisição para fora')

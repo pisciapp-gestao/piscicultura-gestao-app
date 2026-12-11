@@ -142,6 +142,7 @@ const ctx = {
   // valores em R$ (preço da ração, custo, preço do peixe): só o dono (decisão de 10/11/2026)
   verDinheiro: () => !!state.perfil && state.perfil.papel === 'dono',
   emSuporte: () => !!(state.perfil && state.perfil.suporte),
+  modoAdmin: () => !!(state.admin && state.perfil && !state.perfil.suporte),
   entrarSuporte,
   sairSuporte,
   toast,
@@ -451,6 +452,9 @@ async function sairSuporte(venceu = false) {
   try { await api.adminSairSuporte(); } catch (e) { if (!venceu) { toast(e.message, 'erro'); return; } }
   await trocarDeFazenda();
 }
+// administrador do sistema fora do suporte: não tem fazenda própria; o app dele é o painel das fazendas dos clientes
+const modoAdmin = () => !!(state.admin && state.perfil && !state.perfil.suporte);
+const ROTAS_ADMIN = ['clientes', 'admin', 'pendencias'];
 const suporteVenceu = () => { const s = state.perfil && state.perfil.suporte; return !!(s && s.expira && Date.now() > Date.parse(s.expira)); };
 const horaCurta = (iso) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -458,29 +462,32 @@ const horaCurta = (iso) => { const d = new Date(iso); return `${String(d.getHour
 // No celular: barra de cima + abas embaixo. No computador: a mesma navegação numa lateral (o CSS troca uma pela outra).
 function montarShell() {
   const p = state.perfil;
-  const fazenda = esc((p.fazendas && p.fazendas.nome) || 'Piscicultura');
-  const papel = esc(ROTULO_PAPEL[p.papel] || p.papel);
-  // menu: Hoje, Tanques, Relatórios e Fazenda (o lançar fica dentro de cada tanque e da ronda)
-  const links = [['', '#/', 'inicio', 'Hoje'], ['tanques', '#/tanques', 'tanques', 'Tanques'], ['relatorio', '#/relatorio', 'relatorio', 'Relatórios'], ['mais', '#/mais', 'fazenda', 'Fazenda']];
+  const adm = modoAdmin();
+  const fazenda = adm ? 'PisciApp' : esc((p.fazendas && p.fazendas.nome) || 'Piscicultura');
+  const papel = adm ? 'Administrador' : esc(ROTULO_PAPEL[p.papel] || p.papel);
+  // menu: Hoje, Tanques, Relatórios e Fazenda (o lançar fica dentro de cada tanque e da ronda).
+  // Administrador fora do suporte: só as fazendas dos clientes e a administração (sem fazenda própria).
+  const links = adm ? [['clientes', '#/clientes', 'admin', 'Fazendas'], ['admin', '#/admin', 'fazenda', 'Administração']]
+    : [['', '#/', 'inicio', 'Hoje'], ['tanques', '#/tanques', 'tanques', 'Tanques'], ['relatorio', '#/relatorio', 'relatorio', 'Relatórios'], ['mais', '#/mais', 'fazenda', 'Fazenda']];
   const sup = p.suporte;
   const faixa = sup ? `<div class="faixa-suporte" role="status"><span><b>Suporte</b> · ${esc(p.nome)} (administrador) · até ${horaCurta(sup.expira)}</span><span class="faixa-acoes"><a class="btn mini" href="#/clientes">Trocar de fazenda</a><button class="btn mini" type="button" data-sair-suporte>Sair do suporte</button></span></div>` : '';
   // administrador do sistema: atalho fixo para as fazendas dos clientes (no topo do celular e no alto da lateral)
-  const botaoClientes = state.admin ? `<a class="btn-clientes" data-rota-clientes href="#/clientes">${icone('admin', 18)}<span>Fazendas dos clientes</span></a>` : '';
+  const botaoClientes = state.admin && !adm ? `<a class="btn-clientes" data-rota-clientes href="#/clientes">${icone('admin', 18)}<span>Fazendas dos clientes</span></a>` : '';
   root.innerHTML = `
-  <div class="app${sup ? ' em-suporte' : ''}">
+  <div class="app${sup ? ' em-suporte' : ''}${adm ? ' modo-admin' : ''}">
     <header class="topo">
       <div class="marca"><span class="logo-sm"></span>
         <div><strong>${fazenda}</strong><small>${sup ? `Suporte · ${esc(p.nome)}` : `${esc(p.nome)} · ${papel}`}</small></div></div>
-      ${state.admin ? `<a class="btn-clientes-ic" href="#/clientes" aria-label="Fazendas dos clientes" title="Fazendas dos clientes">${icone('admin', 20)}</a>` : ''}
+      ${state.admin && !adm ? `<a class="btn-clientes-ic" href="#/clientes" aria-label="Fazendas dos clientes" title="Fazendas dos clientes">${icone('admin', 20)}</a>` : ''}
       <a id="pill" class="pill" href="#/pendencias"></a>
     </header>
     ${faixa ? `<div class="faixa-cel">${faixa}</div>` : ''}
     <aside class="lateral" aria-label="Navegação">
-      <div class="marca"><span class="logo-sm"></span><div><strong>${fazenda}</strong><small>Piscicultura</small></div></div>
+      <div class="marca"><span class="logo-sm"></span><div><strong>${fazenda}</strong><small>${adm ? 'Administrador' : 'Piscicultura'}</small></div></div>
       ${faixa}
       ${botaoClientes}
       <nav>${links.map(([aba, href, ic, txt]) => `<a data-aba="${aba}" href="${href}">${icone(ic, 19)}<span>${txt}</span></a>`).join('')}</nav>
-      ${htmlAtalhos()}
+      ${adm ? '' : htmlAtalhos()}
       <div class="lateral-pe">
         <a id="pill-lateral" class="pill" href="#/pendencias"></a>
         <div class="perfil-linha"><span class="avatar">${esc((p.nome || '?').trim().charAt(0).toUpperCase())}</span><div><b>${esc(p.nome)}</b><small>${papel}</small></div></div>
@@ -496,7 +503,7 @@ function montarShell() {
   atualizarMarca();
   pintarAtalhos(ctx, parseHash(location.hash).rota);
   root.querySelectorAll('[data-sair-suporte]').forEach((b) => b.addEventListener('click', async () => {
-    if (await confirmar({ titulo: 'Sair do suporte?', texto: `Você volta para a sua fazenda. O que fez na ${(p.fazendas && p.fazendas.nome) || 'fazenda do cliente'} fica no histórico dela.`, ok: 'Sair do suporte' })) sairSuporte();
+    if (await confirmar({ titulo: 'Sair do suporte?', texto: `Você volta para as fazendas dos clientes. O que fez na ${(p.fazendas && p.fazendas.nome) || 'fazenda do cliente'} fica no histórico dela.`, ok: 'Sair do suporte' })) sairSuporte();
   }));
 }
 
@@ -521,11 +528,14 @@ async function rotear() {
   const view = document.getElementById('view');
   if (!view || !state.perfil) return;
   // suporte venceu (2 horas): o banco já devolveu o administrador para a fazenda dele; o app acompanha
-  if (suporteVenceu() && navigator.onLine) { toast('O tempo do suporte acabou (2 horas). Voltando para a sua fazenda.', 'erro'); sairSuporte(true); return; }
+  if (suporteVenceu() && navigator.onLine) { toast('O tempo do suporte acabou (2 horas). Voltando para as fazendas dos clientes.', 'erro'); sairSuporte(true); return; }
   const { rota, partes, params } = parseHash(location.hash);
+  const adm = modoAdmin();
+  // administrador sem suporte aberto: as telas de fazenda não existem para ele; vai para as fazendas dos clientes
+  if (adm && !ROTAS_ADMIN.includes(rota)) { location.replace('#/clientes'); return; }
   rotaAtual = rota;
   // aba acesa: o tanque e o cadastro ficam em Tanques; ronda, lançar e meus lançamentos, em Hoje; o resto, em Fazenda
-  const aba = ['t', 'tanque', 'tanques'].includes(rota) ? 'tanques' : ['', 'ronda', 'lancar', 'meus', 'pedidos'].includes(rota) ? '' : rota === 'relatorio' || rota === 'lucro' || rota === 'despesas' ? 'relatorio' : 'mais';
+  const aba = adm ? rota : ['t', 'tanque', 'tanques'].includes(rota) ? 'tanques' : ['', 'ronda', 'lancar', 'meus', 'pedidos'].includes(rota) ? '' : rota === 'relatorio' || rota === 'lucro' || rota === 'despesas' ? 'relatorio' : 'mais';
   document.querySelectorAll('.abas a, .lateral a[data-aba]').forEach((a) => {
     const on = a.dataset.aba === aba;
     a.classList.toggle('on', on);
@@ -539,7 +549,7 @@ async function rotear() {
   // ao abrir qualquer tela, os blocos entram em cascata, um logo depois do outro (css: .cascata).
   // Só na abertura: depois a classe sai, e redesenhos dentro da tela (digitar, escolher) não repetem o efeito.
   el.className = 'cascata';
-  view.replaceChildren(...(ehAbaPrincipal(rota, partes) ? [] : [linhaVoltar(rota)]), el);
+  view.replaceChildren(...(ehAbaPrincipal(rota, partes) || (adm && rota !== 'pendencias') ? [] : [linhaVoltar(rota)]), el);
   const meu = ++tokenRota;
   window.scrollTo(0, 0);
   try {
