@@ -8,7 +8,7 @@ import { criarApi } from './api.js';
 import * as db from './db.js';
 import { sincronizar } from './sync.js';
 import { icone } from './icons.js';
-import { confirmar } from './dialogo.js';
+import { confirmar, formulario } from './dialogo.js';
 import { splashDoDia } from './splash.js';
 import { renderLogin } from './views/login.js';
 import { renderCadastro, renderCriarFazenda, renderRecuperar, renderNovaSenha, renderAceitarConvite, renderAceiteTermos } from './views/cadastro.js';
@@ -145,6 +145,7 @@ const ctx = {
   modoAdmin: () => !!(state.admin && state.perfil && !state.perfil.suporte),
   entrarSuporte,
   sairSuporte,
+  trocarMeuNome: () => trocarMeuNome(),
   toast,
   atualizarRef,
   recarregarTopo: atualizarMarca,
@@ -477,7 +478,7 @@ function montarShell() {
   <div class="app${sup ? ' em-suporte' : ''}${adm ? ' modo-admin' : ''}">
     <header class="topo">
       <div class="marca"><span class="logo-sm"></span>
-        <div><strong>${fazenda}</strong><small>${sup ? `Suporte · ${esc(p.nome)}` : `${esc(p.nome)} · ${papel}`}</small></div></div>
+        <div><strong>${fazenda}</strong><small>${sup ? `Suporte · ` : ''}<button class="nome-toque" type="button" data-meu-nome title="Trocar o seu nome" aria-label="Trocar o seu nome (${esc(p.nome)})">${esc(p.nome)}${icone('lapis', 13)}</button>${sup ? '' : ` · ${papel}`}</small></div></div>
       ${state.admin && !adm ? `<a class="btn-clientes-ic" href="#/clientes" aria-label="Fazendas dos clientes" title="Fazendas dos clientes">${icone('admin', 20)}</a>` : ''}
       <a id="pill" class="pill" href="#/pendencias"></a>
     </header>
@@ -490,7 +491,7 @@ function montarShell() {
       ${adm ? '' : htmlAtalhos()}
       <div class="lateral-pe">
         <a id="pill-lateral" class="pill" href="#/pendencias"></a>
-        <div class="perfil-linha"><span class="avatar">${esc((p.nome || '?').trim().charAt(0).toUpperCase())}</span><div><b>${esc(p.nome)}</b><small>${papel}</small></div></div>
+        <button class="perfil-linha perfil-toque" type="button" data-meu-nome title="Trocar o seu nome"><span class="avatar">${esc((p.nome || '?').trim().charAt(0).toUpperCase())}</span><div><b>${esc(p.nome)}</b><small>${papel}</small></div>${icone('lapis', 16)}</button>
       </div>
     </aside>
     <main id="view" class="view"></main>
@@ -502,9 +503,38 @@ function montarShell() {
   atualizarPill();
   atualizarMarca();
   pintarAtalhos(ctx, parseHash(location.hash).rota);
+  root.querySelectorAll('[data-meu-nome]').forEach((b) => b.addEventListener('click', trocarMeuNome));
   root.querySelectorAll('[data-sair-suporte]').forEach((b) => b.addEventListener('click', async () => {
     if (await confirmar({ titulo: 'Sair do suporte?', texto: `Você volta para as fazendas dos clientes. O que fez na ${(p.fazendas && p.fazendas.nome) || 'fazenda do cliente'} fica no histórico dela.`, ok: 'Sair do suporte' })) sairSuporte();
   }));
+}
+
+// tocar no próprio nome (lateral, topo do celular ou tela Fazenda) para trocar: vale para todo mundo (sql/44)
+let trocandoNome = false;
+async function trocarMeuNome() {
+  const p = state.perfil;
+  if (!p || trocandoNome) return;
+  if (!navigator.onLine || state.semRede) { toast('Precisa de internet para trocar o nome', 'erro'); return; }
+  trocandoNome = true;
+  try {
+    const v = await formulario({
+      titulo: 'Seu nome', texto: 'É assim que a equipe vê você nos lançamentos e no histórico.',
+      campos: [{ nome: 'nome', rotulo: 'Nome', tipo: 'text', valor: p.nome || '', maxlength: '80' }],
+      ok: 'Salvar',
+      validar: (x) => { const n = x.nome.trim(); return n.length < 2 ? 'Escreva o nome com pelo menos 2 letras' : ''; },
+    });
+    if (!v) return;
+    const novo = v.nome.trim().replace(/\s+/g, ' ');
+    if (novo === p.nome) return;
+    const salvo = await api.meuNome(novo, p.id || (state.user && state.user.id));
+    state.perfil = { ...state.perfil, nome: salvo || novo };
+    await db.kvSet('perfil', state.perfil);
+    montarShell();
+    rotear();
+    toast('Nome atualizado', 'ok');
+  } catch (e) {
+    toast((e && e.message) || 'Não foi possível trocar o nome', 'erro');
+  } finally { trocandoNome = false; }
 }
 
 function renderErro(el, e) {
