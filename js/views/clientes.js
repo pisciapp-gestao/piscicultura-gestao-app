@@ -88,7 +88,8 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
     const a = dados(f), s = situacaoFazenda(f), p = f.plano || {};
     const cob = cobrancas.find((c) => c.fazenda_id === f.id);
     const av = avisosCliente(f, a, cob);
-    const num = (rot, val, sub = '') => `<div class="cli-num"><span>${rot}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    const tem = (ini) => av.some((x) => x[0] === 'erro' && x[1].startsWith(ini));
+    const num = (rot, val, sub = '', ruim = false) => `<div class="cli-num${ruim ? ' ruim' : ''}"><span>${rot}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
     const o2 = a && a.oxigenio_mgl != null ? `${fmtNum(a.oxigenio_mgl, 1)}` : '—';
     const urgentes = av.filter((x) => x[0] === 'erro').map((x) => x[1]);
     return `<article class="card cli-card${f.id === aqui ? ' cli-aqui' : ''}${urgentes.length ? ' cli-vermelho' : ''}" data-faz="${esc(f.id)}">
@@ -102,9 +103,9 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
         ${num('Peixes na água', fmtInt(a.peixes_vivos), plural(Number(a.lotes_ativos), 'lote ativo', 'lotes ativos'))}
         ${num('Biomassa hoje', a.biomassa_kg != null ? `${a.biomassa_estimada ? '≈ ' : ''}${kgOuT(Number(a.biomassa_kg))}` : '—', Number(a.lotes_sem_biometria) ? `${plural(Number(a.lotes_sem_biometria), 'lote', 'lotes')} sem biometria` : a.biomassa_estimada ? 'biometria + ração dada depois' : 'pela última biometria')}
         ${num('Ração hoje', `${fmtNum(Number(a.racao_hoje_kg) / KG_SACO, 1)} sc`, `semana: ${fmtNum(Number(a.racao_7d_kg) / 7 / KG_SACO, 1)} sc/dia`)}
-        ${num('Estoque', `${fmtNum(Number(a.estoque_kg) / KG_SACO, 0)} sc`, `${fmtNum(Number(a.estoque_kg), 0)} kg`)}
+        ${num('Estoque', `${fmtNum(Number(a.estoque_kg) / KG_SACO, 0)} sc`, `${fmtNum(Number(a.estoque_kg), 0)} kg`, tem('Ração acab'))}
         ${num('Mortes (7 dias)', fmtInt(a.mortos_7d))}
-        ${num('Oxigênio', o2 === '—' ? '—' : `${o2} <em>mg/L</em>`, a.oxigenio_em ? `${fmtData(a.oxigenio_em)}${a.oxigenio_tanque ? ` · ${esc(a.oxigenio_tanque)}` : ''}` : 'sem medição')}
+        ${num('Oxigênio', o2 === '—' ? '—' : `${o2} <em>mg/L</em>`, a.oxigenio_em ? `${fmtData(a.oxigenio_em)}${a.oxigenio_tanque ? ` · ${esc(a.oxigenio_tanque)}` : ''}` : 'sem medição', tem('Oxigênio'))}
       </div>` : ''}
       <p class="cli-pe mudo">${a ? haQuanto(a.ultima_atividade) : esc(`última ração: ${f.ultimo_lancamento ? fmtData(f.ultimo_lancamento) : 'nunca'}`)} · ${plural(Number(f.tanques), 'tanque', 'tanques')} · ${plural(Number(f.pessoas), 'pessoa', 'pessoas')}</p>
       <div class="cli-acoes">
