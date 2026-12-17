@@ -32,7 +32,10 @@ export function avisosCliente(f, a, cobranca) {
   if (a) {
     if (a.oxigenio_mgl != null && Number(a.oxigenio_mgl) < 4 && a.oxigenio_em && diasAte(a.oxigenio_em) >= -1) out.push(['erro', `Oxigênio baixo: ${fmtNum(a.oxigenio_mgl, 1)} mg/L (${esc(a.oxigenio_tanque || '')})`]);
     const est = Number(a.estoque_kg), porDia = Number(a.racao_7d_kg) / 7;
-    if (Number(a.lotes_ativos) > 0 && est < 0) out.push(['erro', 'Estoque de ração negativo (falta lançar compra)']);
+    // ração acabou (ou acaba hoje): vermelho e no topo (pedido do Hugo, 17/12/2026)
+    if (Number(a.lotes_ativos) > 0 && est < 0) out.push(['erro', 'Ração acabou (falta lançar a compra)']);
+    else if (Number(a.lotes_ativos) > 0 && est === 0) out.push(['erro', 'Ração acabou']);
+    else if (porDia > 0 && est / porDia < 1) out.push(['erro', 'Ração acaba hoje']);
     else if (porDia > 0 && est / porDia < 7) out.push(['alerta', `Ração para ${plural(Math.max(0, Math.floor(est / porDia)), 'dia', 'dias')}`]);
     if (a.racao_conferir) out.push(['alerta', `Ração lançada a mais em ${plural(a.racao_conferir, 'lote', 'lotes')} (conferir)`]);
     const parada = Number(a.lotes_ativos) > 0 && (!a.ultima_atividade || Date.now() - Date.parse(a.ultima_atividade) > 3 * 864e5);
@@ -84,12 +87,14 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
     const av = avisosCliente(f, a, cob);
     const num = (rot, val, sub = '') => `<div class="cli-num"><span>${rot}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
     const o2 = a && a.oxigenio_mgl != null ? `${fmtNum(a.oxigenio_mgl, 1)}` : '—';
-    return `<article class="card cli-card${f.id === aqui ? ' cli-aqui' : ''}" data-faz="${esc(f.id)}">
+    const urgentes = av.filter((x) => x[0] === 'erro').map((x) => x[1]);
+    return `<article class="card cli-card${f.id === aqui ? ' cli-aqui' : ''}${urgentes.length ? ' cli-vermelho' : ''}" data-faz="${esc(f.id)}">
+      ${urgentes.length ? `<p class="cli-sinal" role="alert"><span class="pisca">${icone('perigo', 18)}</span><span>${urgentes.join(' · ')}</span></p>` : ''}
       <header class="cli-cab">
         <div class="esq"><h2>${esc(f.nome)}</h2><small>${esc(f.dono_nome || 'sem dono')}${f.dono_email ? ` · ${esc(f.dono_email)}` : ''}</small></div>
         <span class="cli-tags"><span class="tag ${s.classe}">${esc(s.rotulo)}${!f.bloqueada && p.valido_ate ? ` até ${fmtData(p.valido_ate)}` : ''}</span>${placasLib && placasLib.has(f.id) ? '<span class="tag ok">Placas QR</span>' : ''}</span>
       </header>
-      ${av.length ? `<div class="cli-avisos">${av.map(([c, t]) => `<span class="cli-aviso ${c}">${t}</span>`).join('')}</div>` : ''}
+      ${av.some((x) => x[0] !== 'erro') ? `<div class="cli-avisos">${av.filter((x) => x[0] !== 'erro').map(([c, t]) => `<span class="cli-aviso ${c}">${t}</span>`).join('')}</div>` : ''}
       ${a ? `<div class="cli-nums">
         ${num('Peixes na água', fmtInt(a.peixes_vivos), plural(Number(a.lotes_ativos), 'lote ativo', 'lotes ativos'))}
         ${num('Biomassa hoje', a.biomassa_kg != null ? `${a.biomassa_estimada ? '≈ ' : ''}${kgOuT(Number(a.biomassa_kg))}` : '—', Number(a.lotes_sem_biometria) ? `${plural(Number(a.lotes_sem_biometria), 'lote', 'lotes')} sem biometria` : a.biomassa_estimada ? 'biometria + ração dada depois' : 'pela última biometria')}

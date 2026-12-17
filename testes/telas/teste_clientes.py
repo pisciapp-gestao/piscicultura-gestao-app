@@ -94,9 +94,12 @@ with sync_playwright() as pw:
         # "O que está dando errado": todos os problemas de todas as fazendas, os graves primeiro
         probs = pg.eval_on_selector_all('.cli-prob', 'l => l.map((x) => [x.classList.contains("erro"), x.innerText])')
         txt = ' | '.join(t for _, t in probs)
+        checa(cartao(pg, FB).locator('.cli-sinal').count() == 1 and 'Ração acabou' in cartao(pg, FB).locator('.cli-sinal').inner_text() and 'cli-vermelho' in cartao(pg, FB).get_attribute('class'), f'{nome}: fazenda com ração acabada fica com o cartão em vermelho e a faixa de aviso')
+        checa(cartao(pg, FA).locator('.cli-sinal').count() == 1 and cartao(pg, FC).locator('.cli-sinal').count() == 0, f'{nome}: só as fazendas com problema grave ganham a faixa vermelha')
+        checa(pg.evaluate("getComputedStyle(document.querySelector('.cli-sinal')).backgroundColor") not in ('rgba(0, 0, 0, 0)', 'transparent'), f'{nome}: a faixa tem fundo vermelho')
         checa(len(probs) == 3 and pg.locator('.cli-prob li').count() >= 5, f'{nome}: um cartão por fazenda com problema, com todos os problemas dela')
         checa('Urgente' in pg.inner_text('.cli-prob.erro >> nth=0') or 'URGENTE' in pg.inner_text('.cli-prob.erro >> nth=0'), f'{nome}: fazenda com problema grave tem a etiqueta "Urgente"')
-        checa(len(probs) >= 3 and 'Oxigênio baixo: 3,1 mg/L (Tanque 2)' in txt and 'Mensalidade vencida' in txt and 'Estoque de ração negativo' in txt and 'Parada há 10 dias' in txt, f'{nome}: lista "O que está dando errado" junta os problemas das fazendas')
+        checa(len(probs) >= 3 and 'Oxigênio baixo: 3,1 mg/L (Tanque 2)' in txt and 'Mensalidade vencida' in txt and 'Ração acabou (falta lançar a compra)' in txt and 'Parada há 10 dias' in txt, f'{nome}: lista "O que está dando errado" junta os problemas das fazendas')
         graves = [e for e, _ in probs]
         checa(graves == sorted(graves, reverse=True) and graves[0], f'{nome}: problemas graves (vermelhos) primeiro')
         checa(pg.locator('.cli-prob', has_text='Fazenda São Carlos').filter(has_text='Oxigênio').locator('[data-suporte]').count() == 1, f'{nome}: cada problema tem "Abrir fazenda"')
@@ -107,7 +110,7 @@ with sync_playwright() as pw:
         checa('Oxigênio baixo: 3,1 mg/L (Tanque 2)' in a and 'Cobrança esperando: R$' in a, f'{nome}: avisos de oxigênio baixo e cobrança esperando')
         checa('1 lote sem biometria' in a and 'há 30 min' in a, f'{nome}: lote sem biometria e última atividade')
         l = cartao(pg, FB).inner_text()
-        checa('Mensalidade vencida' in l and 'Estoque de ração negativo' in l and 'Parada há 10 dias' in l, f'{nome}: Lua mostra vencida, estoque negativo e parada')
+        checa('Mensalidade vencida' in l and 'Ração acabou (falta lançar a compra)' in l and 'Parada há 10 dias' in l, f'{nome}: Lua mostra vencida, estoque negativo e parada')
         ordem = pg.eval_on_selector_all('.cli-card', 'l => l.map((x) => x.dataset.faz)')
         checa(ordem.index(FC) == 2, f'{nome}: fazendas com problema em cima')
         pg.fill('#cli-busca', 'lua'); pg.wait_for_timeout(300)
