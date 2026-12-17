@@ -33,6 +33,7 @@ import { renderPlacas, renderPlaca } from './views/placas.js';
 import { htmlAtalhos, atualizarLateral, marcarAtalho, pintarAtalhos } from './lateral.js';
 import { registrarRota, linhaVoltar, ehAbaPrincipal } from './voltar.js';
 import { olhoNasSenhas } from './senha.js';
+import { iniciarRegistroErros } from './erros.js';
 
 const root = document.getElementById('root');
 splashDoDia();
@@ -664,6 +665,7 @@ async function iniciar() {
     return;
   }
   client = criarCliente();
+  iniciarRegistroErros(() => client, () => !!(state.perfil && navigator.onLine)); // erros vão para o administrador (sql/46)
   api = criarApi(client);
   ctx.api = api;
 

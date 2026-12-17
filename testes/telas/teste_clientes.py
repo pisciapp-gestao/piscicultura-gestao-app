@@ -193,7 +193,8 @@ with sync_playwright() as pw:
     # nenhuma fazenda com problema: aviso de tudo certo
     salvo = [dict(x) for x in FAZENDAS], [dict(x) for x in ACOMP]
     for x in FAZENDAS: x['plano'] = PL('ativo'); x['bloqueada'] = False
-    for a in ACOMP: a.update({'oxigenio_mgl': None, 'estoque_kg': 99999, 'mortos_7d': 0, 'ultima_atividade': ISO(-600)})
+    # (todas com lote: fazenda sem lote ganha o aviso "Ainda sem lote cadastrado", sql/46)
+    for a in ACOMP: a.update({'oxigenio_mgl': None, 'estoque_kg': 99999, 'mortos_7d': 0, 'ultima_atividade': ISO(-600), 'lotes_ativos': a['lotes_ativos'] or 1})
     b, pg, est = abrir(pw, {'width': 390, 'height': 844})
     est_cob = None
     pg.route('**/rpc/admin_cobrancas', lambda r: r.fulfill(status=200, content_type='application/json', body='[]'))
