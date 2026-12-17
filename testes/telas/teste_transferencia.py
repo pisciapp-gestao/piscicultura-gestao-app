@@ -82,6 +82,14 @@ def rodar(papel):
         saldo = pg.inner_text('.tf-saldo').replace('\xa0', ' ')
         checa('− 12.000' in saldo and '90.000 peixes' in saldo, f'confere: saem 12.000, ficam 90.000 ({saldo.splitlines()[-1]!r})')
         checa(not pg.locator('#tf-esvaziou').is_checked(), 'ainda sobra peixe: "esvaziou" vem desmarcado')
+        # revisão 17/12: sair mais peixe do que o app estima só esvaziando o tanque
+        pg.fill('[data-qtd="1"]', '200000'); pg.locator('[data-qtd="1"]').blur(); pg.wait_for_timeout(150)
+        if pg.locator('#tf-esvaziou').is_checked(): pg.click('#tf-esvaziou')
+        pg.click('#b-salvar'); pg.wait_for_timeout(400)
+        erro_tf = pg.inner_text('#tf-erro').replace('\xa0', ' ') if pg.locator('#tf-erro').is_visible() else ''
+        checa('o app estima 102.000' in erro_tf and 'Esvaziou o' in erro_tf and not rpcs and not pg.locator('.dialogo:visible').count(), f'mais peixe que o estimado sem marcar "esvaziou": avisa e não salva ({erro_tf!r})')
+        pg.fill('[data-qtd="1"]', '6500'); pg.locator('[data-qtd="1"]').blur(); pg.wait_for_timeout(150)
+        if pg.locator('#tf-esvaziou').is_checked(): pg.click('#tf-esvaziou')
         pg.click('#b-salvar'); pg.wait_for_timeout(500)
         for _ in range(3):
             if not pg.locator('.dialogo [data-ok]').count(): break

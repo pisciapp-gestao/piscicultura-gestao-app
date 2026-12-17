@@ -33,10 +33,13 @@ export function avisosCliente(f, a, cobranca) {
     if (a.oxigenio_mgl != null && Number(a.oxigenio_mgl) < 4 && a.oxigenio_em && diasAte(a.oxigenio_em) >= -1) out.push(['erro', `Oxigênio baixo: ${fmtNum(a.oxigenio_mgl, 1)} mg/L (${esc(a.oxigenio_tanque || '')})`]);
     const est = Number(a.estoque_kg), porDia = Number(a.racao_7d_kg) / 7;
     // ração acabou (ou acaba hoje): vermelho e no topo (pedido do Hugo, 17/12/2026)
+    // estoque negativo (deu mais do que comprou) é sempre aviso; "acabou"/"acaba" só com peixe e ração sendo dada na semana:
+    // fazenda nova, sem compra nem trato ainda, não é "acabou" (revisão 17/12/2026)
+    const tratando = Number(a.lotes_ativos) > 0 && porDia > 0;
     if (Number(a.lotes_ativos) > 0 && est < 0) out.push(['erro', 'Ração acabou (falta lançar a compra)']);
-    else if (Number(a.lotes_ativos) > 0 && est === 0) out.push(['erro', 'Ração acabou']);
-    else if (porDia > 0 && est / porDia < 1) out.push(['erro', 'Ração acaba hoje']);
-    else if (porDia > 0 && est / porDia < 7) out.push(['alerta', `Ração para ${plural(Math.max(0, Math.floor(est / porDia)), 'dia', 'dias')}`]);
+    else if (tratando && est === 0) out.push(['erro', 'Ração acabou']);
+    else if (tratando && est / porDia < 1) out.push(['erro', 'Ração acaba hoje']);
+    else if (tratando && est / porDia < 7) out.push(['alerta', `Ração para ${plural(Math.max(0, Math.floor(est / porDia)), 'dia', 'dias')}`]);
     if (a.racao_conferir) out.push(['alerta', `Ração lançada a mais em ${plural(a.racao_conferir, 'lote', 'lotes')} (conferir)`]);
     const parada = Number(a.lotes_ativos) > 0 && (!a.ultima_atividade || Date.now() - Date.parse(a.ultima_atividade) > 3 * 864e5);
     if (parada && !f.bloqueada) out.push(['alerta', a.ultima_atividade ? `Parada há ${plural(Math.floor((Date.now() - Date.parse(a.ultima_atividade)) / 864e5), 'dia', 'dias')}` : 'Nunca lançou']);

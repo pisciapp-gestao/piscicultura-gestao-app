@@ -644,6 +644,10 @@ body.sem-rolagem { overflow: hidden; }
 .perfil-linha { display: flex; align-items: center; gap: .9rem; }
 .avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--campo-bg); color: var(--tinta); font-weight: 600; font-size: 1.1rem; flex: none; }
 .par-btns { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; margin-top: 1rem; }
+.adm-conta { margin-top: 1.6rem; }
+.adm-conta b, .adm-conta small { display: block; }
+.adm-conta small { color: var(--tinta-2); font-size: .85rem; }
+.adm-conta .par-btns { margin-top: .8rem; max-width: 420px; }
 .par-btns .btn { width: 100%; padding-left: .4rem; padding-right: .4rem; white-space: nowrap; }
 .saco-linha { display: grid; grid-template-columns: 1fr auto; gap: .7rem; align-items: end; margin-top: 12px; }
 .saco-campo { display: grid; gap: .3rem; font-weight: 500; font-size: .92rem; }

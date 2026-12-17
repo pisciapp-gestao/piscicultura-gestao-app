@@ -162,6 +162,7 @@ const ctx = {
   mostrarRecuperar,
   pedirRecuperacao,
   definirNovaSenha,
+  trocarSenha,
 };
 
 // ---------- login / sessão ----------
@@ -194,6 +195,13 @@ function mostrarRecuperar() { renderRecuperar(ctx, root); }
 async function pedirRecuperacao(email) {
   if (!navigator.onLine) throw new Error('Sem internet. Conecte-se para continuar.');
   const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error) throw new Error(traduzErro(error));
+}
+
+// trocar a senha estando dentro do app (administrador fora do suporte não tem a tela Fazenda)
+async function trocarSenha(senha) {
+  if (!navigator.onLine) throw new Error('Precisa de internet para trocar a senha');
+  const { error } = await client.auth.updateUser({ password: senha });
   if (error) throw new Error(traduzErro(error));
 }
 
