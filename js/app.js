@@ -8,7 +8,7 @@ import { criarApi } from './api.js';
 import * as db from './db.js';
 import { sincronizar } from './sync.js';
 import { icone } from './icons.js';
-import { confirmar } from './dialogo.js';
+import { confirmar, formulario } from './dialogo.js';
 import { splashDoDia } from './splash.js';
 import { renderLogin } from './views/login.js';
 import { renderCadastro, renderCriarFazenda, renderRecuperar, renderNovaSenha, renderAceitarConvite, renderAceiteTermos } from './views/cadastro.js';
@@ -145,6 +145,7 @@ const ctx = {
   modoAdmin: () => !!(state.admin && state.perfil && !state.perfil.suporte),
   entrarSuporte,
   sairSuporte,
+  trocarMeuNome: () => trocarMeuNome(),
   toast,
   atualizarRef,
   recarregarTopo: atualizarMarca,
@@ -478,14 +479,14 @@ function montarShell() {
   const links = adm ? [['clientes', '#/clientes', 'admin', 'Fazendas'], ['admin', '#/admin', 'fazenda', 'Administração']]
     : [['', '#/', 'inicio', 'Hoje'], ['tanques', '#/tanques', 'tanques', 'Tanques'], ['relatorio', '#/relatorio', 'relatorio', 'Relatórios'], ['mais', '#/mais', 'fazenda', 'Fazenda']];
   const sup = p.suporte;
-  const faixa = sup ? `<div class="faixa-suporte" role="status"><span><b>Suporte</b> · ${esc(p.nome)} (administrador) · até ${horaCurta(sup.expira)}</span><span class="faixa-acoes"><a class="btn mini" href="#/clientes">Trocar de fazenda</a><button class="btn mini" type="button" data-sair-suporte>Sair do suporte</button></span></div>` : '';
+  const faixa = sup ? `<div class="faixa-suporte" role="status"><span><b>Suporte</b> · <span data-nome-txt>${esc(p.nome)}</span> (administrador) · até ${horaCurta(sup.expira)}</span><span class="faixa-acoes"><a class="btn mini" href="#/clientes">Trocar de fazenda</a><button class="btn mini" type="button" data-sair-suporte>Sair do suporte</button></span></div>` : '';
   // administrador do sistema: atalho fixo para as fazendas dos clientes (no topo do celular e no alto da lateral)
   const botaoClientes = state.admin && !adm ? `<a class="btn-clientes" data-rota-clientes href="#/clientes">${icone('admin', 18)}<span>Fazendas dos clientes</span></a>` : '';
   root.innerHTML = `
   <div class="app${sup ? ' em-suporte' : ''}${adm ? ' modo-admin' : ''}">
     <header class="topo">
       <div class="marca"><span class="logo-sm"></span>
-        <div><strong>${fazenda}</strong><small>${sup ? `Suporte · ${esc(p.nome)}` : `${esc(p.nome)} · ${papel}`}</small></div></div>
+        <div><strong>${fazenda}</strong><small>${sup ? `Suporte · ` : ''}<button class="nome-toque" type="button" data-meu-nome title="Trocar o seu nome" aria-label="Trocar o seu nome"><span class="nome-txt" data-nome-txt>${esc(p.nome)}</span>${icone('lapis', 13)}</button>${sup ? '' : ` · ${papel}`}</small></div></div>
       ${state.admin && !adm ? `<a class="btn-clientes-ic" href="#/clientes" aria-label="Fazendas dos clientes" title="Fazendas dos clientes">${icone('admin', 20)}</a>` : ''}
       <a id="pill" class="pill" href="#/pendencias"></a>
     </header>
@@ -498,7 +499,7 @@ function montarShell() {
       ${adm ? '' : htmlAtalhos()}
       <div class="lateral-pe">
         <a id="pill-lateral" class="pill" href="#/pendencias"></a>
-        <div class="perfil-linha"><span class="avatar">${esc((p.nome || '?').trim().charAt(0).toUpperCase())}</span><div><b>${esc(p.nome)}</b><small>${papel}</small></div></div>
+        <button class="perfil-linha perfil-toque" type="button" data-meu-nome title="Trocar o seu nome"><span class="avatar" data-nome-ini>${esc((p.nome || '?').trim().charAt(0).toUpperCase())}</span><div><b data-nome-txt>${esc(p.nome)}</b><small>${papel}</small></div>${icone('lapis', 16)}</button>
       </div>
     </aside>
     <main id="view" class="view"></main>
@@ -510,9 +511,41 @@ function montarShell() {
   atualizarPill();
   atualizarMarca();
   pintarAtalhos(ctx, parseHash(location.hash).rota);
+  root.querySelectorAll('[data-meu-nome]').forEach((b) => b.addEventListener('click', trocarMeuNome));
   root.querySelectorAll('[data-sair-suporte]').forEach((b) => b.addEventListener('click', async () => {
     if (await confirmar({ titulo: 'Sair do suporte?', texto: `Você volta para as fazendas dos clientes. O que fez na ${(p.fazendas && p.fazendas.nome) || 'fazenda do cliente'} fica no histórico dela.`, ok: 'Sair do suporte' })) sairSuporte();
   }));
+}
+
+// tocar no próprio nome (lateral, topo do celular ou tela Fazenda) para trocar: vale para todo mundo (sql/44)
+let trocandoNome = false;
+async function trocarMeuNome() {
+  const p = state.perfil;
+  if (!p || trocandoNome) return;
+  if (!navigator.onLine || state.semRede) { toast('Precisa de internet para trocar o nome', 'erro'); return; }
+  trocandoNome = true;
+  try {
+    const v = await formulario({
+      titulo: 'Seu nome', texto: 'É assim que a equipe vê você nos lançamentos e no histórico.',
+      campos: [{ nome: 'nome', rotulo: 'Nome', tipo: 'text', valor: p.nome || '', maxlength: '80' }], selecionar: true,
+      ok: 'Salvar',
+      validar: (x) => { const n = x.nome.trim(); return n.length < 2 ? 'Escreva o nome com pelo menos 2 letras' : ''; },
+    });
+    if (!v) return;
+    const novo = v.nome.trim().replace(/\s+/g, ' ');
+    if (novo === p.nome) return;
+    const salvo = await api.meuNome(novo, p.id || (state.user && state.user.id));
+    const nome = salvo || novo;
+    state.perfil = { ...state.perfil, nome };
+    await db.kvSet('perfil', state.perfil);
+    // troca só o texto do nome onde ele aparece: redesenhar a tela apagaria o que a pessoa estava preenchendo
+    document.querySelectorAll('[data-nome-txt]').forEach((e) => { e.textContent = nome; });
+    document.querySelectorAll('[data-nome-ini]').forEach((e) => { e.textContent = nome.trim().charAt(0).toUpperCase(); });
+    if (rotaAtual === '') rotear(); // a Início diz "Olá, <nome>" e não tem formulário
+    toast('Nome atualizado', 'ok');
+  } catch (e) {
+    toast((e && e.message) || 'Não foi possível trocar o nome', 'erro');
+  } finally { trocandoNome = false; }
 }
 
 function renderErro(el, e) {
