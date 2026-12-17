@@ -1,5 +1,5 @@
-// Relatório do lote em PDF (A4), em estilo de documento técnico: texto, filetes finos e
-// números grandes, sem cartões coloridos. Desenha com jsPDF (vetorial, texto selecionável).
+// Relatório do lote em PDF (A4): faixa verde no cabeçalho, indicadores em grade com bordas e
+// observações em cartões (modelo B, escolhido em 17/12/2026). Desenha com jsPDF (vetorial, texto selecionável).
 // Recebe o construtor jsPDF (com o plugin autoTable aplicado) e, opcionalmente, as fontes
 // em base64 { regular, bold } (Schibsted Grotesk). Sem fontes, usa Helvetica.
 import { maiusculaTexto } from './maiuscula.js';
@@ -9,6 +9,9 @@ import { pesoMedioKg, avaliarAgua, ehTambaqui } from './calc.js';
 export const COR = {
   tinta: [23, 33, 29], mudo: [118, 130, 123], linha: [214, 223, 218], rio: [14, 79, 69], fundo: [240, 246, 243], fundo2: [231, 240, 235],
   suave: [160, 184, 172], ambar: [168, 100, 8], branco: [255, 255, 255], alerta: [160, 40, 28],
+  // faixa verde do cabeçalho (variação B escolhida pelo Hugo em 17/12/2026)
+  faixa: [14, 77, 63], faixaLogo: [44, 102, 89], faixaRot: [191, 220, 207], faixaSub: [207, 229, 218], faixaLinha: [62, 113, 101],
+  avisoFundo: [253, 246, 231], avisoTxt: [138, 90, 11],
 };
 export const M = 16;
 
@@ -93,30 +96,30 @@ export function gerarPdfLote(jsPDF, d) {
   const cabe = (h) => { if (y + h > BASE) { doc.addPage(); y = TOPO; } };
 
   // ---------- cabeçalho da primeira página ----------
-  logoPdf(doc, d.logo, M, 8.5, 10);
-  caps(fazenda, M + 13, 16, { color: COR.rio, size: 7.5 });
-  caps('Relatório do lote', 210 - M, 16, { align: 'right' });
+  // faixa verde de ponta a ponta com o nome do tanque e os dados do lote
   const titulo = quebra(nomeTanque || 'Lote', LARG, 28, true).slice(0, 2);
-  txt(titulo, M, 36, { size: 28, bold: true });
-  y = 36 + (titulo.length - 1) * 11;
-  txt(`${lote.especie}  ·  ${ROTULO_TIPO[lote.tipo] || lote.tipo}`, M, y + 8, { size: 12.5, color: COR.mudo });
-  y += 17;
-
+  const alturaFaixa = 66 + (titulo.length - 1) * 11;
+  cor('fill', COR.faixa); doc.rect(0, 0, 210, alturaFaixa, 'F');
+  cor('fill', COR.faixaLogo); doc.roundedRect(M - 1, 7.5, 12, 12, 2.6, 2.6, 'F');
+  logoPdf(doc, d.logo, M, 8.5, 10);
+  caps(fazenda, M + 14, 15.2, { color: COR.branco, size: 7.5, bold: true });
+  caps('Relatório do lote', 210 - M, 15.2, { align: 'right', color: COR.faixaRot });
+  txt(titulo, M, 34, { size: 28, bold: true, color: COR.branco });
+  y = 34 + (titulo.length - 1) * 11;
+  txt(`${lote.especie}  ·  ${ROTULO_TIPO[lote.tipo] || lote.tipo}`, M, y + 8, { size: 12.5, color: COR.faixaSub });
+  y += 15;
+  linha(M, y, 210 - M, y, 0.2, COR.faixaLinha);
   const meta = [['Povoamento', fmtData(lote.data_entrada)], ['Situação', lote.ativo ? 'Lote ativo' : 'Lote encerrado'], ['Peixes na entrada', fmtInt(lote.quantidade_inicial)], ['Relatório de', fmtData(geradoEm)]];
-  cor('fill', COR.fundo); doc.roundedRect(M, y, LARG, 16, 5, 5, 'F');
-  meta.forEach(([k, v], i) => { const x = M + 6 + ((LARG - 8) / 4) * i; caps(k, x, y + 6); txt(v, x, y + 11.4, { size: 10.5 }); });
-  y += 28;
+  meta.forEach(([k, v], i) => { const x = M + (LARG / 4) * i; caps(k, x, y + 6, { color: COR.faixaRot }); txt(v, x, y + 11.6, { size: 10.5, color: COR.branco }); });
+  y = alturaFaixa + 11;
 
   // ---------- títulos de seção ----------
   let num = 0;
   const secao = (titulo2, need = 30) => {
     cabe(need + 6); num += 1;
-    if (num > 1) y += 4;
-    linha(M, y, 210 - M, y, 0.25);
-    cor('fill', COR.rio); doc.roundedRect(M, y - 0.5, 14, 1.1, 0.55, 0.55, 'F');
-    txt(String(num).padStart(2, '0'), M, y + 9, { size: 8.5, bold: true, color: COR.rio });
-    txt(titulo2, M + 8, y + 9, { size: 12.5, bold: true });
-    y += 17;
+    if (num > 1) y += 5;
+    txt(String(titulo2).toUpperCase(), M, y + 4, { size: 9, bold: true, color: COR.rio, cs: 0.55 });
+    y += 10;
   };
 
   // ---------- 1. indicadores ----------
@@ -137,22 +140,35 @@ export function gerarPdfLote(jsPDF, d) {
     ind.push(['Custo de ração', c.custoRacao != null ? fmtBRL(c.custoRacao) : '-', '', c.custoRacao != null ? 'preço médio pago por kg' : 'sem valor nas compras']);
     ind.push(['Custo por kg produzido', c.custoKgProduzido != null ? fmtBRL(c.custoKgProduzido) : '-', '', c.custoKgProduzido != null ? 'ração até a biometria / peso ganho' : 'precisa de preço e biometria com ganho']);
   }
-  const ch = 25, linhas = Math.ceil(ind.length / 4), cw = (LARG - 12) / 4;
-  cabe(linhas * ch + 6);
-  cor('fill', COR.fundo); doc.roundedRect(M, y, LARG, linhas * ch + 6, 5, 5, 'F');
+  // grade com bordas finas; os custos em R$ vão em faixas próprias logo abaixo
+  const custos = dinheiro ? ind.splice(-2) : [];
+  const ch = 24, linhas = Math.ceil(ind.length / 4), cw = LARG / 4;
+  cabe(linhas * ch + (custos.length ? 16 : 0));
+  cor('draw', COR.linha); doc.setLineWidth(0.25); doc.roundedRect(M, y, LARG, linhas * ch, 4, 4, 'S');
   for (let r = 0; r < linhas; r++) {
     ind.slice(r * 4, r * 4 + 4).forEach((k, i) => {
-      const x = M + 6 + i * cw, yy = y + 3 + r * ch;
-      caps(k[0], x, yy + 6);
-      const tam = String(k[1]).startsWith('R$') ? 16 : largura(k[1], 20, false) > cw - 9 ? 15 : 20;
-      txt(k[1], x, yy + 15, { size: tam });
-      if (k[2]) txt(k[2], x + largura(k[1], tam, false) + 1.4, yy + 15, { size: 8.5, color: COR.mudo, cru: true });
-      txt(k[3], x, yy + 21, { size: 7.5, color: COR.mudo });
-      if (i) { cor('draw', COR.branco); doc.setLineWidth(0.7); doc.line(M + 3 + i * cw, yy + 2, M + 3 + i * cw, yy + ch - 2); }
+      const x = M + 5 + i * cw, yy = y + r * ch;
+      caps(k[0], x, yy + 6.5);
+      const tam = String(k[1]).startsWith('R$') ? 15 : largura(k[1], 19, true) > cw - 12 ? 14 : 19;
+      txt(k[1], x, yy + 15.5, { size: tam, bold: true, color: COR.rio });
+      if (k[2]) txt(k[2], x + largura(k[1], tam, true) + 1.4, yy + 15.5, { size: 8, color: COR.mudo, cru: true });
+      txt(k[3], x, yy + 20.5, { size: 7.3, color: COR.mudo });
+      if (i) linha(M + i * cw, yy, M + i * cw, yy + ch, 0.25);
     });
-    if (r) { cor('draw', COR.branco); doc.setLineWidth(0.7); doc.line(M + 4, y + 3 + r * ch, M + LARG - 4, y + 3 + r * ch); }
+    if (r) linha(M, y + r * ch, M + LARG, y + r * ch, 0.25);
   }
-  y += linhas * ch + 6 + 8;
+  y += linhas * ch + 4;
+  if (custos.length) {
+    const w2 = (LARG - 4) / 2;
+    custos.forEach((k, i) => {
+      const x = M + i * (w2 + 4);
+      cor('fill', COR.fundo); doc.roundedRect(x, y, w2, 11, 3, 3, 'F');
+      txt(k[0], x + 5, y + 7, { size: 8.5, color: COR.mudo });
+      txt(k[1], x + w2 - 5, y + 7.2, { size: 12, bold: true, align: 'right' });
+    });
+    y += 11 + 4;
+  }
+  y += 6;
 
   // ---------- 2. observações ----------
   const obs = [];
@@ -175,20 +191,23 @@ export function gerarPdfLote(jsPDF, d) {
   if (bios.length < 2) alertas.push('Menos de duas biometrias: ganho de peso e conversão alimentar ficam pouco confiáveis. O ideal é pesar a cada 15 dias.');
   if (bios.some((b) => Number(b.quantidade_amostrada) < 30)) alertas.push('Há biometria com menos de 30 peixes pesados. Amostras pequenas dão peso médio menos preciso; o ideal é 5% a 10% do lote.');
 
+  // observações em cartões, dois por linha; os de atenção em âmbar
   secao('Observações', 40);
-  const colEsq = 30;
-  const bloco = (rot, texto, corRot) => {
-    const ls = quebra(texto, LARG - colEsq, 9.5, false);
-    cabe(ls.length * 4.6 + 4);
-    caps(rot, M, y + 0.2, { color: corRot || COR.mudo });
-    txt(ls, M + colEsq, y, { size: 9.5 });
-    y += ls.length * 4.6 + 1.6;
-    linha(M, y, 210 - M, y, 0.12);
-    y += 4.6;
-  };
-  obs.forEach(([r, t]) => bloco(r, t));
-  alertas.forEach((a) => bloco('Atenção', a, COR.ambar));
-  y += 3;
+  const cartoes = [...obs.map(([r, t]) => [r, t, r === 'Atenção']), ...alertas.map((a) => ['Atenção', a, true])];
+  const wc = (LARG - 4) / 2, LH = 4.1;
+  for (let i = 0; i < cartoes.length; i += 2) {
+    const par = cartoes.slice(i, i + 2).map(([r, t, av]) => ({ r, av, ls: quebra(t, wc - 9, 8.8, false) }));
+    const h = Math.max(...par.map((p) => p.ls.length)) * LH + 12;
+    cabe(h + 4);
+    par.forEach((p, j) => {
+      const x = M + j * (wc + 4);
+      cor('fill', p.av ? COR.avisoFundo : COR.fundo); doc.roundedRect(x, y, wc, h, 3.5, 3.5, 'F');
+      txt(p.r, x + 4.5, y + 6.5, { size: 9.2, bold: true, color: p.av ? COR.avisoTxt : COR.tinta });
+      txt(p.ls, x + 4.5, y + 11.5, { size: 8.8 });
+    });
+    y += h + 4;
+  }
+  y += 2;
 
   // ---------- 3. peso ----------
   secao('Evolução do peso médio', 86);
