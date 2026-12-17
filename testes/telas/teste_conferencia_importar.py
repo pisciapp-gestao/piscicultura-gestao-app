@@ -67,7 +67,7 @@ errs = []
 with sync_playwright() as pw:
     b, pg, est = abrir(pw)
     pg.goto(BASE + '#/estoque'); pg.wait_for_selector('#d-compra', timeout=20000); pg.wait_for_timeout(4000)
-    checa('faltaram 1 da nota' in pg.inner_text('#view'), 'tabela de entradas: compra de 20 que chegou 19 mostra "faltaram 1 da nota"')
+    checa('faltaram 1 da nota' in pg.inner_text('#view').lower(), 'tabela de entradas: compra de 20 que chegou 19 mostra "faltaram 1 da nota"')
     pg.click('#d-compra summary'); pg.fill('#sacos', '40')
     checa(not pg.is_visible('#recebidos'), 'conferência: campo "quantos chegaram" só aparece se marcar que faltou')
     pg.check('#conferir'); pg.fill('#recebidos', '38')

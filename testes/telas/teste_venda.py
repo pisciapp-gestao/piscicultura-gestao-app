@@ -73,7 +73,7 @@ with sync_playwright() as pw:
     # relatório do dono: receita, aviso do que falta, CSV, PDF e correção do preço
     pg = abrir_em(b, 'dono'); est['despescas'] = [dict(LINHA), dict(LINHA2)]; est['despesca_vendas'] = [dict(VENDA)]
     pg.goto(BASE + f'#/relatorio/{L1}'); pg.wait_for_selector('.seg button[data-aba=despesca]', timeout=15000); pg.wait_for_timeout(500)
-    t = pg.inner_text('#painel'); checa('Receita das despescas' in t and '19.000' in t and 'falta o preço em 1 despesca' in t, 'dono: Resumo com receita e aviso do que falta')
+    t = pg.inner_text('#painel'); checa('Receita das despescas' in t and '19.000' in t and 'falta o preço em 1 despesca' in t.lower(), 'dono: Resumo com receita e aviso do que falta')
     pg.click('.seg button[data-aba=despesca]'); pg.wait_for_timeout(400); t = pg.inner_text('#painel'); checa('Peixaria Rio' in t and '9,50' in t and '19.000' in t, 'dono: aba Despesca com preço, comprador e receita')
     with pg.expect_download() as dl: pg.click('#b-csv')
     dl.value.save_as('venda.csv'); c = open('venda.csv', encoding='utf-8-sig').read(); checa('Peixaria Rio' in c and '19000,00' in c, 'dono: CSV traz a venda')

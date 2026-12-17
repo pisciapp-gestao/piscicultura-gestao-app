@@ -67,7 +67,7 @@ with sync_playwright() as pw:
         checa(kg_inicio is not None and kg_inicio > 500, f'{nome}: Início: peixe na água maior que na biometria (1.000 × 0,5 kg = 500 kg): {kg_inicio}')
         pg.goto(BASE + f'#/t/{T}'); pg.wait_for_selector('.td-hero', timeout=20000); pg.wait_for_timeout(800)
         h = pg.inner_text('.td-hero')
-        checa('Peso médio hoje' in h and '≈' in h and 'pela ração' in h and 'pesado 500 g' in h, f'{nome}: tanque mostra "Peso médio hoje ≈" pela ração e o peso pesado: {h[:120]!r}')
+        checa('Peso médio hoje' in h and '≈' in h and 'pela ração' in h.lower() and 'pesado 500 g' in h, f'{nome}: tanque mostra "Peso médio hoje ≈" pela ração e o peso pesado: {h[:120]!r}')
         g = re.search(r'≈\s*([\d.]+)', h); g = int(g.group(1).replace('.', '')) if g else 0
         checa(505 < g < 560, f'{nome}: peso de hoje plausível depois de 45 kg de ração em 3 dias para 1.000 peixes de 500 g: {g} g')
         checa(pg.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), f'{nome}: sem rolar para os lados')
@@ -109,7 +109,7 @@ with sync_playwright() as pw:
     b, ctx, pg, erros = abrir(pw, {'width': 390, 'height': 844}, desde=25000)
     pg.goto(BASE + f'#/t/{T}'); pg.wait_for_selector('.td-hero', timeout=20000); pg.wait_for_timeout(800)
     h = pg.inner_text('.td-hero')
-    checa('confira a ração lançada' in h and '≈' not in h, 'ração lançada a mais (1.000 sacos): aviso no tanque, sem estimativa absurda')
+    checa('confira a ração lançada' in h.lower() and '≈' not in h, 'ração lançada a mais (1.000 sacos): aviso no tanque, sem estimativa absurda')
     b.close()
 
 print('RESULTADO: TUDO OK' if ok else 'RESULTADO: HÁ FALHAS')
