@@ -66,5 +66,5 @@ with sync_playwright() as pw:
     checa(pg.locator('.adm-conta').count() == 0, 'quem não é administrador não vê "Sua conta" da Administração')
     b.close()
 
-print('\nTUDO OK' if ok else '\nHOUVE FALHA')
+print('\nRESULTADO: TUDO OK' if ok else '\nRESULTADO: COM FALHAS')
 raise SystemExit(0 if ok else 1)

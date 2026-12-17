@@ -75,4 +75,4 @@ const vivos2 = Number((await q1(`select vivos_lote('${L1}') v`)).v);
 r = await como(R, `select registrar_transferencia('${g(12)}', '${L1}', '${hoje}', ${dest([{ tanque_id: T3, quantidade: vivos2 + 50, peso_medio_kg: 0.5 }])}, true)`);
 checa(!r.erro && um(r) === 1 && (await q1(`select ativo from lotes where id = '${L1}'`)).ativo === false, 'contagem maior que o estimado ESVAZIANDO o tanque: salva (a contagem na hora vale)' + (r.erro ? ': ' + r.erro : ''));
 
-console.log(ok ? '\nTUDO OK' : '\nHOUVE FALHA'); process.exit(ok ? 0 : 1);
+console.log(ok ? '\nRESULTADO: TUDO OK' : '\nRESULTADO: COM FALHAS'); process.exit(ok ? 0 : 1);
