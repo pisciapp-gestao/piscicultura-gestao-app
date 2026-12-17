@@ -1,7 +1,7 @@
-# Conversão alimentar (sql/41), com o Supabase SIMULADO:
-# o dono informa a conversão da fazenda em Fazenda › Ajustes; a previsão "Faltam X sacos até vender" da tela do tanque
-# e do relatório do lote passa a usar peixes vivos × peso que falta × conversão. O gerente informa a do tanque.
-# O funcionário vê a previsão, mas não altera nada.
+# Conversão alimentar (sql/41), com o Supabase SIMULADO. Desde 17/12/2026 ela só existe na fazenda LIBERADA pelo
+# administrador (fazendas.conversao_liberada, hoje só a São Carlos) e só para o DONO: ele informa a conversão e a
+# previsão vira a conta do produtor (ração do ciclo = vivos × peso que falta × conversão; faltam = ciclo − já dada).
+# Em qualquer outra fazenda, e para gerente/funcionário, a conversão nem aparece.
 import os
 _AQUI = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(os.path.join(_AQUI, 'saida'), exist_ok=True); os.chdir(os.path.join(_AQUI, 'saida'))
@@ -22,9 +22,9 @@ def checa(c, m):
 
 def sacos(kg): return f'{round(kg / 25):,}'.replace(',', '.')
 
-def rodar(pw, papel):
+def rodar(pw, papel, liberada):
     erros = []
-    st = {'ca_faz': None, 'ca_tq': None, 'patches': []}
+    st = {'ca_faz': None if liberada and papel == 'dono' else 1.9, 'ca_tq': None, 'patches': []}
     perfil = {'id': U, 'nome': 'Zé', 'papel': papel, 'fazenda_id': F, 'ativo': True, 'fazendas': {'nome': 'Fazenda Sol'}}
     b = pw.chromium.launch(**LANCAR); ctx = b.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce'); pg = ctx.new_page()
     pg.on('pageerror', lambda e: erros.append(str(e)))
@@ -39,17 +39,17 @@ def rodar(pw, papel):
             if tab == 'tanques' and 'conversao_alimentar' in corpo: st['ca_tq'] = corpo['conversao_alimentar']
             return j([], 200)
         if '/rpc/' in path:
-            if tab == 'resumo_lotes': return j([{'lote_id': L, 'racao_kg': 9000, 'mortos': 500, 'despescados': 0, 'transferidos': 0, 'ultimo_peso_medio_kg': 0.8, 'ultima_biometria': '2026-11-10'}])
+            if tab == 'resumo_lotes': return j([{'lote_id': L, 'racao_kg': 9000, 'mortos': 500, 'despescados': 0, 'transferidos': 0, 'ultimo_peso_medio_kg': 0.8, 'racao_desde_bio_kg': 0, 'ultima_biometria': '2026-11-10'}])
             return j([{'saldo_kg': 5000, 'consumo_7d_kg': 70}] if tab == 'saldo_racao' else False if tab == 'eh_admin' else None if tab in ('plano_atual', 'meu_suporte') else [])
         if tab == 'usuarios': return j(perfil if obj else [perfil])
         if tab == 'tanques': return j([{'id': T, 'nome': 'Tanque 3', 'area_ha': 1, 'peso_venda_kg': None, 'conversao_alimentar': st['ca_tq']}])
         if tab == 'lotes': return j([{'id': L, 'tanque_id': T, 'tipo': 'engorda', 'especie': 'Tambaqui', 'data_entrada': '2026-07-01', 'quantidade_inicial': 10000, 'peso_inicial_kg': 1000, 'ativo': True, 'tanques': {'nome': 'Tanque 3'}}])
-        if tab == 'resumo_lotes': return j([{'lote_id': L, 'racao_kg': 9000, 'mortos': 500, 'despescados': 0, 'transferidos': 0, 'ultimo_peso_medio_kg': 0.8, 'ultima_biometria': '2026-11-10'}])
+        if tab == 'resumo_lotes': return j([{'lote_id': L, 'racao_kg': 9000, 'mortos': 500, 'despescados': 0, 'transferidos': 0, 'ultimo_peso_medio_kg': 0.8, 'racao_desde_bio_kg': 0, 'ultima_biometria': '2026-11-10'}])
         if tab == 'biometrias' and req.method == 'GET': return j([{'id': 'b1', 'lote_id': L, 'data': '2026-11-10', 'peso_amostra_kg': 40, 'quantidade_amostrada': 50, 'registrado_por': U, 'criado_em': '2026-11-10T10:00:00Z'}])
         if tab == 'mortalidade' and req.method == 'GET': return j([{'id': 'm1', 'lote_id': L, 'data': '2026-10-01', 'quantidade': 500, 'registrado_por': U, 'criado_em': '2026-10-01T10:00:00Z'}])
         if tab == 'usuario_tanques': return j([{'usuario_id': U, 'tanque_id': T}])
         if tab == 'fazendas':
-            linha = {'kg_saco': 25, 'peso_venda_kg': 2.5, 'conversao_alimentar': st['ca_faz']}
+            linha = {'kg_saco': 25, 'peso_venda_kg': 2.5, 'conversao_alimentar': st['ca_faz'], 'conversao_liberada': liberada}
             return j(linha if obj else [linha])
         return j(None if obj else [])
     ctx.route('**/*', rota)
@@ -61,8 +61,10 @@ def rodar(pw, papel):
 
     pg.goto(BASE + '#/'); pg.wait_for_selector('nav.abas', timeout=20000); pg.wait_for_timeout(1500)
     tanque()
-    checa(('Pela tabela' in falta() or 'Tabela:' in falta()) and 'Conversão' not in falta(), f'{papel}: sem conversão informada, a previsão vai pela tabela ({falta()!r})')
-    if papel == 'dono':
+    cv = lambda: 'conversão' in falta().lower()
+    checa(('Pela tabela' in falta() or 'Tabela:' in falta()), f'{papel}/{"liberada" if liberada else "outra fazenda"}: previsão pela tabela ({falta()!r})')
+    if papel == 'dono' and liberada:
+        checa(not cv(), 'São Carlos sem conversão informada: nada de conversão na previsão')
         pg.goto(BASE + '#/mais'); pg.wait_for_selector('#f-conv', state='attached', timeout=10000)
         checa('não informada' in pg.inner_text('#view'), 'Fazenda › Conversão alimentar: "não informada"')
         pg.click('details:has(#f-conv) summary'); pg.fill('#conv', '9'); pg.click('#f-conv button[type=submit]'); pg.wait_for_timeout(300)
@@ -72,31 +74,30 @@ def rodar(pw, papel):
         checa('1,9 kg de ração por kg de peixe' in pg.inner_text('#view'), 'Fazenda mostra "1,9 kg de ração por kg de peixe"')
         tanque()
         esperado = sacos(9500 * (2.5 - 0.8) * 1.9)
-        checa(esperado in falta() and 'Conversão 1,9 da fazenda' in falta(), f'tanque: faltam {esperado} sacos = 9.500 vivos × 1,7 kg × 1,9 ÷ 25 ({falta()!r})')
+        checa(esperado in falta() and 'conversão 1,9 da fazenda' in falta().lower() and 'Ciclo' in falta(), f'tanque: faltam {esperado} sacos = ciclo 9.500 vivos × 1,7 kg × 1,9 − já dada ({falta()!r})')
         pg.goto(BASE + f'#/relatorio/{L}'); pg.wait_for_timeout(2500)
-        checa(esperado in pg.inner_text('#view') and 'Conversão 1,9 da fazenda' in pg.inner_text('#view'), 'relatório do lote mostra a mesma previsão')
-    else:
-        st['ca_faz'] = 1.9
-        pg.goto(BASE + '#/mais'); pg.wait_for_timeout(600)
-        pg.click('#b-atualizar'); pg.wait_for_timeout(1200)
-        checa(pg.locator('#f-conv').count() == 0, f'{papel}: não altera a conversão da fazenda')
-        tanque()
-        checa('Conversão 1,9 da fazenda' in falta(), f'{papel}: vê a previsão com a conversão da fazenda')
-    if papel in ('dono', 'gerente'):
+        checa(esperado in pg.inner_text('#view') and 'conversão 1,9 da fazenda' in pg.inner_text('#view').lower(), 'relatório do lote mostra a mesma previsão')
         tanque(); pg.click('[data-conv]'); pg.wait_for_selector('.dialogo input', timeout=5000)
         pg.fill('.dialogo input', '2,2'); pg.click('.dialogo button[type=submit]'); pg.wait_for_timeout(1800)
-        checa(st['ca_tq'] == 2.2, f'{papel}: salva a conversão do tanque: 2,2 ({st["ca_tq"]})')
+        checa(st['ca_tq'] == 2.2, f'dono salva a conversão do tanque: 2,2 ({st["ca_tq"]})')
         esperado = sacos(9500 * 1.7 * 2.2)
-        checa(esperado in falta() and 'Conversão 2,2 deste tanque' in falta(), f'{papel}: tanque usa a própria conversão: {esperado} sacos ({falta()!r})')
+        checa(esperado in falta() and 'conversão 2,2 deste tanque' in falta().lower(), f'tanque usa a própria conversão: {esperado} sacos ({falta()!r})')
         pg.click('[data-conv]'); pg.wait_for_selector('.dialogo input', timeout=5000)
         pg.fill('.dialogo input', ''); pg.click('.dialogo button[type=submit]'); pg.wait_for_timeout(1800)
-        checa(st['ca_tq'] is None and 'Conversão 1,9 da fazenda' in falta(), f'{papel}: apagar a do tanque volta para a da fazenda')
+        checa(st['ca_tq'] is None and 'conversão 1,9 da fazenda' in falta().lower(), 'apagar a do tanque volta para a da fazenda')
     else:
-        checa(pg.locator('[data-conv]').count() == 0, f'{papel}: sem botão "Conversão" no tanque')
+        quem = f'{papel}/{"São Carlos" if liberada else "outra fazenda"}'
+        checa(not cv() and 'Ciclo' not in falta(), f'{quem}: previsão sem conversão, mesmo com 1,9 gravado ({falta()!r})')
+        checa(pg.locator('[data-conv]').count() == 0, f'{quem}: sem botão "Conversão" no tanque')
+        pg.goto(BASE + f'#/relatorio/{L}'); pg.wait_for_timeout(2500)
+        checa('conversão 1,9' not in pg.inner_text('#view').lower() and 'Ciclo ' not in pg.inner_text('#view'), f'{quem}: relatório sem a conta da conversão')
+        pg.goto(BASE + '#/mais'); pg.wait_for_timeout(1200)
+        checa(pg.locator('#f-conv').count() == 0 and 'Conversão alimentar' not in pg.inner_text('#view'), f'{quem}: Fazenda sem o cartão "Conversão alimentar"')
+        tanque()
     checa(not pg.evaluate('document.documentElement.scrollWidth > innerWidth'), f'{papel}: tela do tanque sem rolar para o lado')
     checa(not erros, f'{papel}: nenhum erro de JavaScript' + ('' if not erros else ': ' + ' | '.join(erros[:2])))
     b.close()
 
 with sync_playwright() as pw:
-    for p in ('dono', 'gerente', 'funcionario'): rodar(pw, p)
+    for p, lib in (('dono', True), ('dono', False), ('gerente', True), ('funcionario', True)): rodar(pw, p, lib)
 print('RESULTADO:', 'TUDO OK' if ok else 'COM FALHAS')
