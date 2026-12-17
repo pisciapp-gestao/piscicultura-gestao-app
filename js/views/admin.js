@@ -32,6 +32,30 @@ export async function pedirEntrarSuporte(ctx, f) {
   return ctx.entrarSuporte(f.id, v.motivo.trim());
 }
 
+// Prazo do teste grátis escolhendo a DATA no calendário (pedido do Hugo, 17/12/2026: "deixe mais fácil, pela minha tela").
+// O banco (admin_estender_teste, sql/15) soma dias a partir do que falta, ou de hoje se já acabou: a data vira esses dias.
+const somaDias = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const diasEntre = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
+export const temPrazoDeTeste = (f) => !f.bloqueada && ['teste', 'teste_acabou', 'livre'].includes((f.plano || {}).estado);
+export async function pedirPrazoTeste(ctx, f) {
+  const hoje = hojeISO();
+  const ate = f.teste_ate || ((f.plano || {}).estado !== 'livre' ? (f.plano || {}).valido_ate : null) || null;
+  const base = ate && ate > hoje ? ate : hoje;
+  const v = await formulario({
+    titulo: `Prazo do teste: ${f.nome}`,
+    texto: `${ate ? (ate >= hoje ? `Hoje o teste vai até ${fmtData(ate)}.` : `O teste acabou em ${fmtData(ate)}.`) : 'Esta fazenda ainda não tem teste grátis.'} Escolha até quando ela pode usar.`,
+    campos: [{ nome: 'ate', rotulo: 'Teste até', tipo: 'date', valor: somaDias(base, 15), min: somaDias(base, 1), max: somaDias(base, 365) }],
+    validar: (x) => {
+      if (!x.ate) return 'Escolha a data.';
+      const d = diasEntre(base, x.ate);
+      return d < 1 ? `Escolha uma data depois de ${fmtData(base)}.` : d > 365 ? 'No máximo 1 ano de cada vez.' : null;
+    },
+    ok: 'Salvar prazo',
+  });
+  if (!v) return null;
+  return ctx.api.adminEstenderTeste(f.id, diasEntre(base, v.ate));
+}
+
 function situacao(f) {
   if (f.bloqueada) return { rotulo: 'Bloqueada', classe: 'erro', grupo: 'bloqueada' };
   const p = f.plano || {}; const [rotulo, classe] = ESTADO[p.estado] || ['—', ''];
@@ -127,7 +151,7 @@ export async function renderAdmin(ctx, el, aba = 'fazendas', estado = { filtro: 
       <h2>Ações</h2>
       <div class="card"><ul class="lista adm-acoes">
         ${acaoLi(`data-suporte="${esc(f.id)}"`, 'Entrar como suporte', 'Ver e alterar tudo como o dono, por 2 horas. Fica no histórico da fazenda', ' adm-principal')}
-        ${acaoLi(`data-estender="${esc(f.id)}"`, p.estado === 'livre' ? 'Dar prazo de teste' : 'Estender teste', 'Mais dias de uso grátis')}
+        ${acaoLi(`data-estender="${esc(f.id)}"`, p.estado === 'livre' ? 'Dar prazo de teste' : 'Prazo do teste', 'Escolha até quando a fazenda usa grátis')}
         ${acaoLi(`data-documento="${esc(f.id)}"`, f.documento ? 'Corrigir CPF/CNPJ' : 'Informar CPF/CNPJ', 'Um teste grátis por documento')}
         ${placasLib ? (placasLib.has(f.id)
           ? acaoLi(`data-placas-retirar="${esc(f.id)}"`, 'Retirar as placas com QR code', 'Serviço à parte liberado. Retirar desliga as placas impressas')
@@ -250,13 +274,9 @@ export async function renderAdmin(ctx, el, aba = 'fazendas', estado = { filtro: 
     }).catch(() => { caixaAcessos.innerHTML = '<p class="mudo" style="margin:0">Não deu para carregar os acessos agora.</p>'; });
     el.querySelectorAll('[data-estender]').forEach((b) => b.addEventListener('click', async () => {
       const f = fazPor(b.dataset.estender);
-      const v = await formulario({
-        titulo: `Estender teste: ${f.nome}`, texto: f.teste_ate ? `O teste vai até ${fmtData(f.teste_ate)}. Os dias somam a partir do que falta (ou de hoje, se já acabou).` : 'Esta fazenda não tem teste grátis; os dias contam a partir de hoje.',
-        campos: [{ nome: 'dias', rotulo: 'Quantos dias a mais?', tipo: 'number', valor: 15, step: '1', min: '1', max: '365', inputmode: 'numeric' }],
-        validar: (x) => (Number.isInteger(num(x.dias)) && num(x.dias) >= 1 && num(x.dias) <= 365 ? null : 'Informe de 1 a 365 dias.'),
-        ok: 'Estender',
-      });
-      if (v) acao(() => ctx.api.adminEstenderTeste(f.id, num(v.dias)), (ate) => `Teste estendido até ${fmtData(ate)}`);
+      let novo;
+      try { novo = await pedirPrazoTeste(ctx, f); } catch (e) { ctx.toast(e.message, 'erro'); return; }
+      if (novo) { ctx.toast(`Teste até ${fmtData(novo)}`, 'ok'); recarregar(); }
     }));
     el.querySelectorAll('[data-documento]').forEach((b) => b.addEventListener('click', async () => {
       const f = fazPor(b.dataset.documento);

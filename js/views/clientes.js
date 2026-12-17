@@ -3,7 +3,7 @@
 // e "Entrar como suporte" em um toque. O painel completo (cobranças, pacotes, financeiro) continua em #/admin.
 import { icone } from '../icons.js';
 import { esc, fmtData, fmtBRL, fmtInt, fmtNum, plural, hojeISO } from '../util.js';
-import { pedirEntrarSuporte, situacaoFazenda } from './admin.js';
+import { pedirEntrarSuporte, situacaoFazenda, pedirPrazoTeste, temPrazoDeTeste } from './admin.js';
 import { pesoHoje, vivosDoLote } from '../calc.js';
 
 const ATUALIZA_MS = 60000;
@@ -32,7 +32,10 @@ export function avisosCliente(f, a, cobranca) {
   if (a) {
     if (a.oxigenio_mgl != null && Number(a.oxigenio_mgl) < 4 && a.oxigenio_em && diasAte(a.oxigenio_em) >= -1) out.push(['erro', `Oxigênio baixo: ${fmtNum(a.oxigenio_mgl, 1)} mg/L (${esc(a.oxigenio_tanque || '')})`]);
     const est = Number(a.estoque_kg), porDia = Number(a.racao_7d_kg) / 7;
-    if (Number(a.lotes_ativos) > 0 && est < 0) out.push(['erro', 'Estoque de ração negativo (falta lançar compra)']);
+    // ração acabou (ou acaba hoje): vermelho e no topo (pedido do Hugo, 17/12/2026)
+    if (Number(a.lotes_ativos) > 0 && est < 0) out.push(['erro', 'Ração acabou (falta lançar a compra)']);
+    else if (Number(a.lotes_ativos) > 0 && est === 0) out.push(['erro', 'Ração acabou']);
+    else if (porDia > 0 && est / porDia < 1) out.push(['erro', 'Ração acaba hoje']);
     else if (porDia > 0 && est / porDia < 7) out.push(['alerta', `Ração para ${plural(Math.max(0, Math.floor(est / porDia)), 'dia', 'dias')}`]);
     if (a.racao_conferir) out.push(['alerta', `Ração lançada a mais em ${plural(a.racao_conferir, 'lote', 'lotes')} (conferir)`]);
     const parada = Number(a.lotes_ativos) > 0 && (!a.ultima_atividade || Date.now() - Date.parse(a.ultima_atividade) > 3 * 864e5);
@@ -84,12 +87,14 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
     const av = avisosCliente(f, a, cob);
     const num = (rot, val, sub = '') => `<div class="cli-num"><span>${rot}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
     const o2 = a && a.oxigenio_mgl != null ? `${fmtNum(a.oxigenio_mgl, 1)}` : '—';
-    return `<article class="card cli-card${f.id === aqui ? ' cli-aqui' : ''}" data-faz="${esc(f.id)}">
+    const urgentes = av.filter((x) => x[0] === 'erro').map((x) => x[1]);
+    return `<article class="card cli-card${f.id === aqui ? ' cli-aqui' : ''}${urgentes.length ? ' cli-vermelho' : ''}" data-faz="${esc(f.id)}">
+      ${urgentes.length ? `<p class="cli-sinal" role="alert"><span class="pisca">${icone('perigo', 18)}</span><span>${urgentes.join(' · ')}</span></p>` : ''}
       <header class="cli-cab">
         <div class="esq"><h2>${esc(f.nome)}</h2><small>${esc(f.dono_nome || 'sem dono')}${f.dono_email ? ` · ${esc(f.dono_email)}` : ''}</small></div>
         <span class="cli-tags"><span class="tag ${s.classe}">${esc(s.rotulo)}${!f.bloqueada && p.valido_ate ? ` até ${fmtData(p.valido_ate)}` : ''}</span>${placasLib && placasLib.has(f.id) ? '<span class="tag ok">Placas QR</span>' : ''}</span>
       </header>
-      ${av.length ? `<div class="cli-avisos">${av.map(([c, t]) => `<span class="cli-aviso ${c}">${t}</span>`).join('')}</div>` : ''}
+      ${av.some((x) => x[0] !== 'erro') ? `<div class="cli-avisos">${av.filter((x) => x[0] !== 'erro').map(([c, t]) => `<span class="cli-aviso ${c}">${t}</span>`).join('')}</div>` : ''}
       ${a ? `<div class="cli-nums">
         ${num('Peixes na água', fmtInt(a.peixes_vivos), plural(Number(a.lotes_ativos), 'lote ativo', 'lotes ativos'))}
         ${num('Biomassa hoje', a.biomassa_kg != null ? `${a.biomassa_estimada ? '≈ ' : ''}${kgOuT(Number(a.biomassa_kg))}` : '—', Number(a.lotes_sem_biometria) ? `${plural(Number(a.lotes_sem_biometria), 'lote', 'lotes')} sem biometria` : a.biomassa_estimada ? 'biometria + ração dada depois' : 'pela última biometria')}
@@ -101,7 +106,8 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
       <p class="cli-pe mudo">${a ? haQuanto(a.ultima_atividade) : esc(`última ração: ${f.ultimo_lancamento ? fmtData(f.ultimo_lancamento) : 'nunca'}`)} · ${plural(Number(f.tanques), 'tanque', 'tanques')} · ${plural(Number(f.pessoas), 'pessoa', 'pessoas')}</p>
       <div class="cli-acoes">
         ${f.id === aqui ? '<button class="btn" type="button" data-sair>Sair do suporte</button><span class="tag ok">Você está aqui</span>'
-          : `<button class="btn primario" type="button" data-suporte="${esc(f.id)}">Entrar como suporte</button>`}
+          : `<button class="btn primario" type="button" data-suporte="${esc(f.id)}">Abrir fazenda</button>`}
+        ${temPrazoDeTeste(f) ? `<button class="btn" type="button" data-prazo="${esc(f.id)}">Prazo do teste</button>` : ''}
         <a class="btn" href="#/admin?f=${encodeURIComponent(f.id)}">Ficha e cobrança</a>
       </div>
     </article>`;
@@ -129,12 +135,33 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
       <div class="kpi${comAviso ? ' alerta' : ''}"><span>Precisam de atenção</span><b>${fmtInt(comAviso)}</b></div>
     </div>`;
   }
+  // "O que está dando errado": um cartão por fazenda com problema, com todos os problemas dela; as urgentes primeiro
+  // (pedido do Hugo, 11/12/2026: "se tem 7 fazendas, eu quero saber o que está dando errado")
+  function problemas() {
+    if (!fazendas.length) return '';
+    const grupos = fazendas.map((f) => ({ f, av: avisosCliente(f, dados(f), cobrancas.find((x) => x.fazenda_id === f.id)) })).filter((g) => g.av.length);
+    const graves = (g) => g.av.filter((a) => a[0] === 'erro').length;
+    grupos.sort((x, y) => graves(y) - graves(x) || y.av.length - x.av.length || String(x.f.nome).localeCompare(String(y.f.nome), 'pt-BR'));
+    if (!grupos.length) return `<section class="cli-tudo-ok">${icone('check', 22)}<div><b>Nada dando errado agora</b><span>As ${plural(fazendas.length, 'fazenda', 'fazendas')} estão em dia.</span></div></section>`;
+    const total = grupos.reduce((t, g) => t + g.av.length, 0);
+    return `<section class="cli-problemas" aria-label="O que está dando errado">
+      <div class="cli-sec-cab"><h2>O que está dando errado</h2><span>${plural(grupos.length, 'fazenda', 'fazendas')} · ${plural(total, 'problema', 'problemas')}</span></div>
+      <div class="cli-prob-grade">${grupos.map((g) => `<article class="cli-prob${graves(g) ? ' erro' : ''}" data-faz-prob="${esc(g.f.id)}">
+        <header><b>${esc(g.f.nome)}</b>${graves(g) ? '<em class="cli-urgente">Urgente</em>' : ''}</header>
+        <ul>${g.av.map(([c, t]) => `<li class="${c}">${t}</li>`).join('')}</ul>
+        <footer>${g.f.id === aqui ? '<span class="tag ok">Você está aqui</span>' : `<button class="btn primario mini" type="button" data-suporte="${esc(g.f.id)}">Abrir fazenda</button>`}
+          <a class="link" href="#/admin?f=${encodeURIComponent(g.f.id)}">Ficha</a></footer>
+      </article>`).join('')}</div>
+    </section>`;
+  }
   function desenhar() {
     const foco = document.activeElement && document.activeElement.id === 'cli-busca';
     el.innerHTML = `<h1>Fazendas dos clientes</h1>
       <p class="mudo cli-atual">Atualiza sozinho a cada minuto · ${quando ? `atualizado às ${horaDe(quando)}` : ''} <button class="link" type="button" id="cli-recarregar">Atualizar agora</button></p>
       ${acomp ? '' : '<div class="aviso">Os números de cada fazenda (peixes, biomassa, ração, oxigênio) aparecem depois que o sql/42 for rodado no banco. A lista e o suporte já funcionam.</div>'}
       ${totais()}
+      ${problemas()}
+      <div class="cli-sec-cab"><h2>Todas as fazendas</h2><span>${plural(fazendas.length, 'fazenda', 'fazendas')}</span></div>
       <label class="adm-busca cli-busca">Procurar <input id="cli-busca" type="search" placeholder="Fazenda, dono ou e-mail" value="${esc(estado.busca)}" autocomplete="off"></label>
       <div id="cli-lista" class="cli-lista">${lista()}</div>`;
     const b = el.querySelector('#cli-busca');
@@ -148,6 +175,13 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
       const f = fazendas.find((x) => x.id === b.dataset.suporte);
       b.disabled = true;
       try { if (!(await pedirEntrarSuporte(ctx, f))) b.disabled = false; } catch (e) { ctx.toast(e.message, 'erro'); b.disabled = false; }
+    }); });
+    el.querySelectorAll('[data-prazo]').forEach((b) => { if (b.dataset.ligado) return; b.dataset.ligado = '1'; b.addEventListener('click', async () => {
+      const f = fazendas.find((x) => x.id === b.dataset.prazo);
+      b.disabled = true;
+      try { const novo = await pedirPrazoTeste(ctx, f); if (novo) { ctx.toast(`Teste da ${f.nome} até ${fmtData(novo)}`, 'ok'); await atualizar(); } }
+      catch (e) { ctx.toast(e.message, 'erro'); }
+      b.disabled = false;
     }); });
     el.querySelectorAll('[data-sair]').forEach((b) => { if (b.dataset.ligado) return; b.dataset.ligado = '1'; b.addEventListener('click', () => ctx.sairSuporte()); });
   }
