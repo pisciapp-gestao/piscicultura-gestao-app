@@ -2,6 +2,7 @@
 // números grandes, sem cartões coloridos. Desenha com jsPDF (vetorial, texto selecionável).
 // Recebe o construtor jsPDF (com o plugin autoTable aplicado) e, opcionalmente, as fontes
 // em base64 { regular, bold } (Schibsted Grotesk). Sem fontes, usa Helvetica.
+import { maiusculaTexto } from './maiuscula.js';
 import { fmtNum, fmtInt, fmtData, fmtBRL, fmtPct, ROTULO_TIPO, diasEntre, plural } from './util.js';
 import { pesoMedioKg, avaliarAgua, ehTambaqui } from './calc.js';
 
@@ -37,6 +38,10 @@ const BASE = 278;
 const n = (v, d = 1) => fmtNum(v, d);
 const dm = (iso) => fmtData(iso).slice(0, 5);
 
+// toda frase começa com maiúscula (17/12/2026); num parágrafo quebrado em linhas, só a primeira linha.
+// cru: true para pedaço que continua a mesma linha (unidade ao lado do número)
+const comMaiuscula = (v) => (Array.isArray(v) ? v.map((l, i) => (i === 0 ? maiusculaTexto(String(l)) : l)) : maiusculaTexto(String(v)));
+
 let FAM = 'helvetica';
 function prepararFontes(doc, fontes) {
   FAM = 'helvetica';
@@ -51,9 +56,9 @@ export function ferramentas(doc, fontes) {
   prepararFontes(doc, fontes);
   const cor = (t, v) => doc[t === 'fill' ? 'setFillColor' : t === 'draw' ? 'setDrawColor' : 'setTextColor'](...v);
   const fonte = (size, bold) => { doc.setFont(FAM, bold ? 'bold' : 'normal'); doc.setFontSize(size); };
-  const txt = (s2, x, yy, { size = 10, bold = false, color = COR.tinta, align = 'left', cs = 0 } = {}) => {
+  const txt = (s2, x, yy, { size = 10, bold = false, color = COR.tinta, align = 'left', cs = 0, cru = false } = {}) => {
     fonte(size, bold); cor('text', color);
-    doc.text(Array.isArray(s2) ? s2 : String(s2), x, yy, { align, charSpace: cs });
+    doc.text(cru ? (Array.isArray(s2) ? s2 : String(s2)) : comMaiuscula(s2), x, yy, { align, charSpace: cs });
   };
   const caps = (s2, x, yy, o = {}) => txt(String(s2).toUpperCase(), x, yy, { size: 7, color: COR.mudo, cs: 0.35, ...o });
   const linha = (x1, y1, x2, y2, w = 0.2, c2 = COR.linha) => { cor('draw', c2); doc.setLineWidth(w); doc.line(x1, y1, x2, y2); };
@@ -77,9 +82,9 @@ export function gerarPdfLote(jsPDF, d) {
 
   const cor = (t, v) => doc[t === 'fill' ? 'setFillColor' : t === 'draw' ? 'setDrawColor' : 'setTextColor'](...v);
   const fonte = (size, bold) => { doc.setFont(FAM, bold ? 'bold' : 'normal'); doc.setFontSize(size); };
-  const txt = (s, x, yy, { size = 10, bold = false, color = COR.tinta, align = 'left', cs = 0 } = {}) => {
+  const txt = (s, x, yy, { size = 10, bold = false, color = COR.tinta, align = 'left', cs = 0, cru = false } = {}) => {
     fonte(size, bold); cor('text', color);
-    doc.text(Array.isArray(s) ? s : String(s), x, yy, { align, charSpace: cs });
+    doc.text(cru ? (Array.isArray(s) ? s : String(s)) : comMaiuscula(s), x, yy, { align, charSpace: cs });
   };
   const caps = (s, x, yy, o = {}) => txt(String(s).toUpperCase(), x, yy, { size: 7, color: COR.mudo, cs: 0.35, ...o });
   const linha = (x1, y1, x2, y2, w = 0.2, c2 = COR.linha) => { cor('draw', c2); doc.setLineWidth(w); doc.line(x1, y1, x2, y2); };
@@ -141,7 +146,7 @@ export function gerarPdfLote(jsPDF, d) {
       caps(k[0], x, yy + 6);
       const tam = String(k[1]).startsWith('R$') ? 16 : largura(k[1], 20, false) > cw - 9 ? 15 : 20;
       txt(k[1], x, yy + 15, { size: tam });
-      if (k[2]) txt(k[2], x + largura(k[1], tam, false) + 1.4, yy + 15, { size: 8.5, color: COR.mudo });
+      if (k[2]) txt(k[2], x + largura(k[1], tam, false) + 1.4, yy + 15, { size: 8.5, color: COR.mudo, cru: true });
       txt(k[3], x, yy + 21, { size: 7.5, color: COR.mudo });
       if (i) { cor('draw', COR.branco); doc.setLineWidth(0.7); doc.line(M + 3 + i * cw, yy + 2, M + 3 + i * cw, yy + ch - 2); }
     });
@@ -301,6 +306,7 @@ export function tabela(doc, y, head, body, align, larguras = [], destaque = null
     columnStyles: colStyles,
     didParseCell: (h) => {
       if (h.section === 'head') h.cell.styles.halign = align[h.column.index];
+      else if (Array.isArray(h.cell.text) && h.cell.text.length) h.cell.text[0] = maiusculaTexto(String(h.cell.text[0]));
       else if (destaque && destaque(h.row.index, h.column.index)) { h.cell.styles.textColor = COR.alerta; h.cell.styles.fontStyle = 'bold'; }
     },
   });

@@ -35,7 +35,7 @@ export function gerarPdfRacao(jsPDF, d) {
   txt(periodo, M, 45, { size: 11.5, color: COR.mudo });
   txt(`${sac(total, kgSaco)} sacos`, DIR, 37, { size: 24, bold: true, color: COR.rio, align: 'right' });
   txt(`${n(total, 0)} kg${varTxt ? ' · ' : ''}`, DIR - (varTxt ? largura(varTxt, 11.5, false) : 0), 45, { size: 11.5, color: COR.mudo, align: 'right' });
-  if (varTxt) txt(varTxt, DIR, 45, { size: 11.5, color: variacao > 15 ? COR.ambar : COR.mudo, align: 'right' });
+  if (varTxt) txt(varTxt, DIR, 45, { size: 11.5, color: variacao > 15 ? COR.ambar : COR.mudo, align: 'right', cru: true });
   y = 53;
 
   // ---------- faixa de números ----------

@@ -33,6 +33,7 @@ import { renderPlacas, renderPlaca } from './views/placas.js';
 import { htmlAtalhos, atualizarLateral, marcarAtalho, pintarAtalhos } from './lateral.js';
 import { registrarRota, linhaVoltar, ehAbaPrincipal } from './voltar.js';
 import { olhoNasSenhas } from './senha.js';
+import { iniciarMaiuscula } from './maiuscula.js';
 
 const root = document.getElementById('root');
 splashDoDia();
@@ -670,6 +671,7 @@ async function iniciar() {
   await restaurarSessao();
 }
 
+iniciarMaiuscula(document.body); // toda linha de texto começa com maiúscula
 olhoNasSenhas(document.body); // olho para mostrar/esconder a senha em todos os campos de senha
 ligarMascaraMoeda(document.body); // campos de R$: números entram pela direita, como no caixa eletrônico
 if ('serviceWorker' in navigator) {
