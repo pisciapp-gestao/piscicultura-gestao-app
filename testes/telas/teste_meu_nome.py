@@ -129,5 +129,5 @@ with sync_playwright() as pw:
     checa(pg.locator('.lateral img[src="x"]').count() == 0, 'nome com HTML aparece como texto (não executa)')
     b.close()
 
-print('\nTUDO OK' if ok else '\nHOUVE FALHA')
+print('\nRESULTADO: TUDO OK' if ok else '\nRESULTADO: COM FALHAS')
 raise SystemExit(0 if ok else 1)

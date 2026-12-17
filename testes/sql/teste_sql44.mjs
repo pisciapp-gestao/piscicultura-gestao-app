@@ -52,4 +52,4 @@ checa(/não encontrado/.test(r.erro || ''), 'conta sem cadastro de usuário rece
 r = await como(F, `select mudar_meu_nome($$O'Brien <b>$$)`);
 checa(um(r) === "O'Brien <b>", 'aspas e símbolos são guardados como texto (a tela escapa)');
 
-console.log(ok ? '\nTUDO OK' : '\nHOUVE FALHA'); process.exit(ok ? 0 : 1);
+console.log(ok ? '\nRESULTADO: TUDO OK' : '\nRESULTADO: COM FALHAS'); process.exit(ok ? 0 : 1);
