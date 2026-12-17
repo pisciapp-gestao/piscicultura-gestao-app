@@ -96,7 +96,7 @@ with sync_playwright() as pw:
         txt = ' | '.join(t for _, t in probs)
         checa(cartao(pg, FB).locator('.cli-sinal').count() == 1 and 'Ração acabou' in cartao(pg, FB).locator('.cli-sinal').inner_text() and 'cli-vermelho' in cartao(pg, FB).get_attribute('class'), f'{nome}: fazenda com ração acabada fica com o cartão em vermelho e a faixa de aviso')
         checa(cartao(pg, FA).locator('.cli-sinal').count() == 1 and cartao(pg, FC).locator('.cli-sinal').count() == 0, f'{nome}: só as fazendas com problema grave ganham a faixa vermelha')
-        checa(pg.evaluate("getComputedStyle(document.querySelector('.cli-sinal')).backgroundColor") not in ('rgba(0, 0, 0, 0)', 'transparent'), f'{nome}: a faixa tem fundo vermelho')
+        checa(pg.evaluate("(() => { const c = getComputedStyle(document.querySelector('.cli-sinal')); return c.backgroundColor.startsWith('rgba(198, 40, 40') && c.borderTopStyle === 'solid' && parseFloat(c.borderTopWidth) > 0; })()"), f'{nome}: a faixa é vermelho transparente com borda')
         ops = set()
         for _ in range(8):
             ops.add(pg.evaluate("getComputedStyle(document.querySelector('.cli-sinal .pisca')).opacity")); pg.wait_for_timeout(150)
