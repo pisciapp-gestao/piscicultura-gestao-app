@@ -642,6 +642,20 @@ body.sem-rolagem { overflow: hidden; }
 
 /* ----- mais: perfil, peso do saco, logo, cópia ----- */
 .perfil-linha { display: flex; align-items: center; gap: .9rem; }
+.perfil-toque { width: 100%; font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: .35rem; margin: -.35rem; border-radius: 12px; cursor: pointer; box-sizing: content-box; }
+.perfil-toque > div { flex: 1; min-width: 0; }
+.perfil-toque > svg { flex: none; opacity: .55; }
+.perfil-toque:hover, .perfil-toque:focus-visible { background: var(--campo-bg); }
+.perfil-toque:hover > svg { opacity: 1; }
+.nome-dica { display: block; color: var(--rio); font-size: .78rem; margin-top: .1rem; }
+.nome-toque { font: inherit; color: inherit; background: none; border: 0; padding: .7rem 0; margin: -.7rem 0; cursor: pointer; display: inline-flex; align-items: center; gap: .2rem; max-width: 100%; min-width: 0; vertical-align: bottom; }
+.nome-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; text-decoration: underline dotted; text-underline-offset: 2px; }
+.nome-toque svg { flex: none; }
+.marca:has(.nome-toque) > div { min-width: 0; flex: 1 1 auto; }
+.marca small:has(.nome-toque) { display: flex; align-items: center; white-space: nowrap; }
+.marca small:has(.nome-toque) > .nome-toque { flex: 0 1 auto; }
+.perfil-toque b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nome-toque svg { opacity: .7; }
 .avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--campo-bg); color: var(--tinta); font-weight: 600; font-size: 1.1rem; flex: none; }
 .par-btns { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; margin-top: 1rem; }
 .par-btns .btn { width: 100%; padding-left: .4rem; padding-right: .4rem; white-space: nowrap; }
