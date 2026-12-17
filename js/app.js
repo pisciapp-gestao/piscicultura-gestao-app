@@ -471,14 +471,14 @@ function montarShell() {
   const links = adm ? [['clientes', '#/clientes', 'admin', 'Fazendas'], ['admin', '#/admin', 'fazenda', 'Administração']]
     : [['', '#/', 'inicio', 'Hoje'], ['tanques', '#/tanques', 'tanques', 'Tanques'], ['relatorio', '#/relatorio', 'relatorio', 'Relatórios'], ['mais', '#/mais', 'fazenda', 'Fazenda']];
   const sup = p.suporte;
-  const faixa = sup ? `<div class="faixa-suporte" role="status"><span><b>Suporte</b> · ${esc(p.nome)} (administrador) · até ${horaCurta(sup.expira)}</span><span class="faixa-acoes"><a class="btn mini" href="#/clientes">Trocar de fazenda</a><button class="btn mini" type="button" data-sair-suporte>Sair do suporte</button></span></div>` : '';
+  const faixa = sup ? `<div class="faixa-suporte" role="status"><span><b>Suporte</b> · <span data-nome-txt>${esc(p.nome)}</span> (administrador) · até ${horaCurta(sup.expira)}</span><span class="faixa-acoes"><a class="btn mini" href="#/clientes">Trocar de fazenda</a><button class="btn mini" type="button" data-sair-suporte>Sair do suporte</button></span></div>` : '';
   // administrador do sistema: atalho fixo para as fazendas dos clientes (no topo do celular e no alto da lateral)
   const botaoClientes = state.admin && !adm ? `<a class="btn-clientes" data-rota-clientes href="#/clientes">${icone('admin', 18)}<span>Fazendas dos clientes</span></a>` : '';
   root.innerHTML = `
   <div class="app${sup ? ' em-suporte' : ''}${adm ? ' modo-admin' : ''}">
     <header class="topo">
       <div class="marca"><span class="logo-sm"></span>
-        <div><strong>${fazenda}</strong><small>${sup ? `Suporte · ` : ''}<button class="nome-toque" type="button" data-meu-nome title="Trocar o seu nome" aria-label="Trocar o seu nome (${esc(p.nome)})">${esc(p.nome)}${icone('lapis', 13)}</button>${sup ? '' : ` · ${papel}`}</small></div></div>
+        <div><strong>${fazenda}</strong><small>${sup ? `Suporte · ` : ''}<button class="nome-toque" type="button" data-meu-nome title="Trocar o seu nome" aria-label="Trocar o seu nome"><span class="nome-txt" data-nome-txt>${esc(p.nome)}</span>${icone('lapis', 13)}</button>${sup ? '' : ` · ${papel}`}</small></div></div>
       ${state.admin && !adm ? `<a class="btn-clientes-ic" href="#/clientes" aria-label="Fazendas dos clientes" title="Fazendas dos clientes">${icone('admin', 20)}</a>` : ''}
       <a id="pill" class="pill" href="#/pendencias"></a>
     </header>
@@ -491,7 +491,7 @@ function montarShell() {
       ${adm ? '' : htmlAtalhos()}
       <div class="lateral-pe">
         <a id="pill-lateral" class="pill" href="#/pendencias"></a>
-        <button class="perfil-linha perfil-toque" type="button" data-meu-nome title="Trocar o seu nome"><span class="avatar">${esc((p.nome || '?').trim().charAt(0).toUpperCase())}</span><div><b>${esc(p.nome)}</b><small>${papel}</small></div>${icone('lapis', 16)}</button>
+        <button class="perfil-linha perfil-toque" type="button" data-meu-nome title="Trocar o seu nome"><span class="avatar" data-nome-ini>${esc((p.nome || '?').trim().charAt(0).toUpperCase())}</span><div><b data-nome-txt>${esc(p.nome)}</b><small>${papel}</small></div>${icone('lapis', 16)}</button>
       </div>
     </aside>
     <main id="view" class="view"></main>
@@ -519,7 +519,7 @@ async function trocarMeuNome() {
   try {
     const v = await formulario({
       titulo: 'Seu nome', texto: 'É assim que a equipe vê você nos lançamentos e no histórico.',
-      campos: [{ nome: 'nome', rotulo: 'Nome', tipo: 'text', valor: p.nome || '', maxlength: '80' }],
+      campos: [{ nome: 'nome', rotulo: 'Nome', tipo: 'text', valor: p.nome || '', maxlength: '80' }], selecionar: true,
       ok: 'Salvar',
       validar: (x) => { const n = x.nome.trim(); return n.length < 2 ? 'Escreva o nome com pelo menos 2 letras' : ''; },
     });
@@ -527,10 +527,13 @@ async function trocarMeuNome() {
     const novo = v.nome.trim().replace(/\s+/g, ' ');
     if (novo === p.nome) return;
     const salvo = await api.meuNome(novo, p.id || (state.user && state.user.id));
-    state.perfil = { ...state.perfil, nome: salvo || novo };
+    const nome = salvo || novo;
+    state.perfil = { ...state.perfil, nome };
     await db.kvSet('perfil', state.perfil);
-    montarShell();
-    rotear();
+    // troca só o texto do nome onde ele aparece: redesenhar a tela apagaria o que a pessoa estava preenchendo
+    document.querySelectorAll('[data-nome-txt]').forEach((e) => { e.textContent = nome; });
+    document.querySelectorAll('[data-nome-ini]').forEach((e) => { e.textContent = nome.trim().charAt(0).toUpperCase(); });
+    if (rotaAtual === '') rotear(); // a Início diz "Olá, <nome>" e não tem formulário
     toast('Nome atualizado', 'ok');
   } catch (e) {
     toast((e && e.message) || 'Não foi possível trocar o nome', 'erro');

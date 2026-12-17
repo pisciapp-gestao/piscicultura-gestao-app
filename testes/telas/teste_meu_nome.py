@@ -108,6 +108,25 @@ with sync_playwright() as pw:
     checa(not est['erros'], f'Fazenda: sem erro de JavaScript {est["erros"][:1]}')
     b.close()
 
+    # trocar o nome no meio de um preenchimento não apaga o que foi digitado (revisão dos agentes, 17/12)
+    b, pg, est = abrir(pw, PC, 'gerente', nome='Victor')
+    pg.goto(BASE + '#/tanques'); pg.wait_for_timeout(800)
+    pg.evaluate("() => { const i = document.createElement('input'); i.id = 'rascunho-teste'; i.value = 'meio do lançamento'; document.getElementById('view').appendChild(i); }")
+    trocar(pg, 'Victor Hugo')
+    pg.wait_for_function("() => [...document.querySelectorAll('[data-meu-nome]')].some(e => e.offsetParent && e.innerText.includes('Victor Hugo'))", timeout=5000)
+    checa(pg.locator('#rascunho-teste').count() == 1 and pg.locator('#rascunho-teste').input_value() == 'meio do lançamento', 'trocar o nome não redesenha a tela: o que estava digitado continua')
+    b.close()
+    # nome comprido no celular: corta com "…" e o lápis continua visível
+    longo = 'Maria Aparecida dos Santos Albuquerque Maria Aparecida dos Santos Albuquerq'
+    b, pg, est = abrir(pw, CEL, 'funcionario', nome=longo)
+    caixa = pg.locator('.topo [data-meu-nome]').bounding_box(); lap = pg.locator('.topo [data-meu-nome] svg').bounding_box()
+    checa(caixa and lap and caixa['x'] + caixa['width'] <= CEL['width'] and lap['x'] + lap['width'] <= CEL['width'], f'celular: nome de 80 letras cabe no topo e o lápis aparece ({caixa})')
+    checa(caixa and caixa['height'] >= 36, f'celular: área de toque do nome tem altura boa para o dedo ({caixa and round(caixa["height"])} px)')
+    # toque duplo rápido no nome: a janela fica aberta
+    pg.locator('.topo [data-meu-nome]').dblclick(); pg.wait_for_timeout(500)
+    checa(pg.locator('.dialogo:not(.sai):visible').count() == 1, 'toque duplo no nome: a janela "Seu nome" continua aberta')
+    b.close()
+
     # banco ainda sem o sql/44
     b, pg, est = abrir(pw, PC, 'dono', sql44=False, nome='Rai')
     trocar(pg, 'Raimundo')
