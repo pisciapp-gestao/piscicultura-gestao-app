@@ -7,10 +7,11 @@ import { fmtNum, fmtInt, fmtData, fmtBRL, fmtPct, ROTULO_TIPO, diasEntre, plural
 import { pesoMedioKg, avaliarAgua, ehTambaqui } from './calc.js';
 
 export const COR = {
-  tinta: [23, 33, 29], mudo: [118, 130, 123], linha: [214, 223, 218], rio: [14, 79, 69], fundo: [240, 246, 243], fundo2: [231, 240, 235],
+  tinta: [23, 33, 29], mudo: [79, 90, 85], // mudo mais escuro (17/12/2026): imprime sem ficar apagado
+  linha: [214, 223, 218], rio: [14, 79, 69], fundo: [240, 246, 243], fundo2: [231, 240, 235],
   suave: [160, 184, 172], ambar: [168, 100, 8], branco: [255, 255, 255], alerta: [160, 40, 28],
   // faixa verde do cabeçalho (variação B escolhida pelo Hugo em 17/12/2026)
-  faixa: [14, 77, 63], faixaLogo: [44, 102, 89], faixaRot: [191, 220, 207], faixaSub: [207, 229, 218], faixaLinha: [62, 113, 101],
+  faixa: [14, 77, 63], faixaLogo: [44, 102, 89], faixaRot: [255, 255, 255], faixaSub: [236, 245, 240], faixaLinha: [62, 113, 101],
   avisoFundo: [253, 246, 231], avisoTxt: [138, 90, 11],
 };
 export const M = 16;
@@ -63,7 +64,7 @@ export function ferramentas(doc, fontes) {
     fonte(size, bold); cor('text', color);
     doc.text(cru ? (Array.isArray(s2) ? s2 : String(s2)) : comMaiuscula(s2), x, yy, { align, charSpace: cs });
   };
-  const caps = (s2, x, yy, o = {}) => txt(String(s2).toUpperCase(), x, yy, { size: 7, color: COR.mudo, cs: 0.35, ...o });
+  const caps = (s2, x, yy, o = {}) => txt(String(s2).toUpperCase(), x, yy, { size: 7.6, color: COR.mudo, cs: 0.35, ...o });
   const linha = (x1, y1, x2, y2, w = 0.2, c2 = COR.linha) => { cor('draw', c2); doc.setLineWidth(w); doc.line(x1, y1, x2, y2); };
   const largura = (s2, size, bold) => { fonte(size, bold); return doc.getTextWidth(String(s2)); };
   const quebra = (s2, w, size, bold) => { fonte(size, bold); return doc.splitTextToSize(String(s2), w); };
@@ -89,7 +90,7 @@ export function gerarPdfLote(jsPDF, d) {
     fonte(size, bold); cor('text', color);
     doc.text(cru ? (Array.isArray(s) ? s : String(s)) : comMaiuscula(s), x, yy, { align, charSpace: cs });
   };
-  const caps = (s, x, yy, o = {}) => txt(String(s).toUpperCase(), x, yy, { size: 7, color: COR.mudo, cs: 0.35, ...o });
+  const caps = (s, x, yy, o = {}) => txt(String(s).toUpperCase(), x, yy, { size: 7.6, color: COR.mudo, cs: 0.35, ...o });
   const linha = (x1, y1, x2, y2, w = 0.2, c2 = COR.linha) => { cor('draw', c2); doc.setLineWidth(w); doc.line(x1, y1, x2, y2); };
   const largura = (s, size, bold) => { fonte(size, bold); return doc.getTextWidth(String(s)); };
   const quebra = (s, w, size, bold) => { fonte(size, bold); return doc.splitTextToSize(String(s), w); };
@@ -148,11 +149,12 @@ export function gerarPdfLote(jsPDF, d) {
   for (let r = 0; r < linhas; r++) {
     ind.slice(r * 4, r * 4 + 4).forEach((k, i) => {
       const x = M + 5 + i * cw, yy = y + r * ch;
-      caps(k[0], x, yy + 6.5);
+      const tamRot = largura(String(k[0]).toUpperCase(), 7.6, false) + String(k[0]).length * 0.35 > cw - 9 ? 6.6 : 7.6; // rótulo longo não encosta na borda
+      caps(k[0], x, yy + 6.5, { size: tamRot });
       const tam = String(k[1]).startsWith('R$') ? 15 : largura(k[1], 19, true) > cw - 12 ? 14 : 19;
       txt(k[1], x, yy + 15.5, { size: tam, bold: true, color: COR.rio });
       if (k[2]) txt(k[2], x + largura(k[1], tam, true) + 1.4, yy + 15.5, { size: 8, color: COR.mudo, cru: true });
-      txt(k[3], x, yy + 20.5, { size: 7.3, color: COR.mudo });
+      txt(k[3], x, yy + 20.5, { size: largura(k[3], 8, false) > cw - 8 ? 7.2 : 8, color: COR.mudo });
       if (i) linha(M + i * cw, yy, M + i * cw, yy + ch, 0.25);
     });
     if (r) linha(M, y + r * ch, M + LARG, y + r * ch, 0.25);
@@ -321,7 +323,7 @@ export function tabela(doc, y, head, body, align, larguras = [], destaque = null
   doc.autoTable({
     startY: y, head, body, margin: { left: M, right: M, top: TOPO, bottom: 16 }, theme: 'plain',
     styles: { font: FAM, fontSize: 9, cellPadding: { top: 2.2, bottom: 2.2, left: 2.5, right: 2.5 }, textColor: COR.tinta, lineColor: COR.linha, lineWidth: { bottom: 0.15 } },
-    headStyles: { font: FAM, fontStyle: 'bold', fontSize: 6.8, textColor: COR.mudo, fillColor: COR.fundo2, lineColor: COR.linha, lineWidth: { bottom: 0.12 }, cellPadding: { top: 2, bottom: 2, left: 2.5, right: 2.5 } },
+    headStyles: { font: FAM, fontStyle: 'bold', fontSize: 7.3, textColor: COR.mudo, fillColor: COR.fundo2, lineColor: COR.linha, lineWidth: { bottom: 0.12 }, cellPadding: { top: 2, bottom: 2, left: 2.5, right: 2.5 } },
     columnStyles: colStyles,
     didParseCell: (h) => {
       if (h.section === 'head') h.cell.styles.halign = align[h.column.index];
@@ -347,7 +349,7 @@ export function grafico(doc, x0, y0, w, h, pontos, fmtY, txt, caps) {
   const py = (v) => Y + H - (v / topo) * H;
   for (let v = 0; v <= topo + 1e-9; v += passo) {
     doc.setDrawColor(...COR.linha); doc.setLineWidth(0.15); doc.line(X, py(v), X + W, py(v));
-    txt(fmtY(v), X - 2, py(v) + 1, { size: 7, color: COR.mudo, align: 'right' });
+    txt(fmtY(v), X - 2, py(v) + 1, { size: 7.5, color: COR.mudo, align: 'right' });
   }
   doc.setDrawColor(...COR.rio); doc.setLineWidth(0.8); doc.setLineCap('round'); doc.setLineJoin('round');
   for (let i = 1; i < pontos.length; i++) doc.line(px(pontos[i - 1].x), py(pontos[i - 1].y), px(pontos[i].x), py(pontos[i].y));
@@ -361,7 +363,7 @@ export function grafico(doc, x0, y0, w, h, pontos, fmtY, txt, caps) {
     txt(`${fmtY(p.y)} g`, px(p.x), py(p.y) - 2.8, { size: 7.5, bold: i === pontos.length - 1, align: i === 0 ? 'left' : i === pontos.length - 1 ? 'right' : 'center' });
   });
   const datas = pontos.length <= 5 ? pontos : [pontos[0], pontos[Math.floor(pontos.length / 2)], pontos[pontos.length - 1]];
-  datas.forEach((p, i) => txt(fmtData(p.x), px(p.x), Y + H + 5.5, { size: 7, color: COR.mudo, align: i === 0 ? 'left' : i === datas.length - 1 ? 'right' : 'center' }));
+  datas.forEach((p, i) => txt(fmtData(p.x), px(p.x), Y + H + 5.5, { size: 7.5, color: COR.mudo, align: i === 0 ? 'left' : i === datas.length - 1 ? 'right' : 'center' }));
 }
 
 export function barras(doc, x0, y0, w, h, itens, txt) {
@@ -371,7 +373,7 @@ export function barras(doc, x0, y0, w, h, itens, txt) {
   for (let v = 0; v <= topo + 1e-9; v += passo) {
     const yy = Y + H - (v / topo) * H;
     doc.setDrawColor(...COR.linha); doc.setLineWidth(0.15); doc.line(X, yy, X + W, yy);
-    txt(fmtNum(v, 0), X - 2, yy + 1, { size: 7, color: COR.mudo, align: 'right' });
+    txt(fmtNum(v, 0), X - 2, yy + 1, { size: 7.5, color: COR.mudo, align: 'right' });
   }
   const slot = W / itens.length, bw = Math.min(slot * 0.5, 5);
   const max = itens.reduce((m, it, i) => (it.v > itens[m].v ? i : m), 0);
@@ -379,6 +381,6 @@ export function barras(doc, x0, y0, w, h, itens, txt) {
     const bh = (it.v / topo) * H, bx = X + i * slot + (slot - bw) / 2;
     doc.setFillColor(...(i === itens.length - 1 ? COR.rio : COR.suave)); doc.roundedRect(bx, Y + H - bh, bw, Math.max(bh, 0.8), Math.min(bw / 2, 1.6), Math.min(bw / 2, 1.6), 'F');
     if (i === itens.length - 1 || i === max) txt(fmtNum(it.v, 0), bx + bw / 2, Y + H - bh - 1.6, { size: 7, bold: true, align: 'center' });
-    if (itens.length <= 8 || i % 3 === 0) txt(it.r, bx + bw / 2, Y + H + 4.5, { size: 6.8, color: COR.mudo, align: 'center' });
+    if (itens.length <= 8 || i % 3 === 0) txt(it.r, bx + bw / 2, Y + H + 4.5, { size: 7.3, color: COR.mudo, align: 'center' });
   });
 }
