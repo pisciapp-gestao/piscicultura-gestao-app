@@ -1,7 +1,7 @@
 // Relatório geral da fazenda em PDF: estoque de ração, lotes ativos e ração dos últimos 30 dias.
 import { fmtNum, fmtInt, fmtData, fmtBRL, fmtPct, ROTULO_TIPO, diasEntre } from './util.js';
 import { ALERTAS } from './config.js';
-import { COR, M, LARG, TOPO, BASE, ferramentas, rodape, logoPdf, tabela, barras } from './pdf_lote.js';
+import { COR, M, LARG, TOPO, BASE, ferramentas, rodape, logoPdf, tabela, barras, unidadeDe } from './pdf_lote.js';
 
 const n = (v, d = 1) => fmtNum(v, d);
 const MSG = {
@@ -66,7 +66,7 @@ export function gerarPdfFazenda(jsPDF, d) {
     const x = M + 6 + i * cw;
     caps(k[0], x, y + 9);
     txt(k[1], x, y + 18, { size: 20 });
-    if (k[2]) txt(k[2], x + largura(k[1], 20, false) + 1.4, y + 18, { size: 8.5, color: COR.mudo, cru: true });
+    if (k[2]) txt(unidadeDe(k[1], k[2]), x + largura(k[1], 20, false) + 1.4, y + 18, { size: 8.5, color: COR.mudo, cru: true });
     txt(k[3], x, y + 24, { size: 7.5, color: COR.mudo });
     if (i) { cor('draw', COR.branco); doc.setLineWidth(0.7); doc.line(M + 3 + i * cw, y + 5, M + 3 + i * cw, y + 26); }
   });

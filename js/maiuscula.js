@@ -32,9 +32,26 @@ function comecaLinha(no) {
   return true;
 }
 
+// plural de "saco": "1 sacos" vira "1 saco"; "faltaram 1 saco" vira "faltou 1 saco" (pedido de 17/12/2026)
+const UM_SACOS = /(^|[^\d.,])((?:~|≈\s?)?1) sacos(?![a-zà-ÿ])/g;
+export function pluralSacos(s) {
+  if (typeof s !== 'string' || !s.includes('1 sacos')) return s;
+  return s.replace(UM_SACOS, '$1$2 saco').replace(/\bfaltaram 1 saco\b/g, 'faltou 1 saco').replace(/\bsobraram 1 saco\b/g, 'sobrou 1 saco');
+}
+// texto visível logo antes do nó (sobe até 2 níveis quando ele é o primeiro do pai)
+function textoAntes(no) {
+  let atual = no;
+  for (let i = 0; i < 3 && atual; i++) {
+    for (let ir = atual.previousSibling; ir; ir = ir.previousSibling) { const t = ir.textContent || ''; if (t.trim()) return t; }
+    atual = atual.parentElement;
+  }
+  return '';
+}
+
 // mesma regra para texto solto (PDFs): primeira letra maiúscula, menos unidade, e-mail, link e sql/
 export function maiusculaTexto(s) {
   if (typeof s !== 'string') return s;
+  s = pluralSacos(s);
   const ini = s.length - s.trimStart().length;
   const resto = s.slice(ini);
   if (!MINUSCULA.test(resto) || UNIDADE.test(resto) || SO_UNIDADE.test(resto.trim())) return s;
@@ -43,6 +60,13 @@ export function maiusculaTexto(s) {
 }
 
 function ajustar(no) {
+  const pai0 = no.parentElement;
+  if (pai0 && !PULA_TAG.has(pai0.tagName) && no.data.includes('sacos')) {
+    let novo = pluralSacos(no.data);
+    // número em outro elemento: "<b>1</b> sacos" ou "1<small>sacos</small>"
+    if (/^\s*sacos(?![a-zà-ÿ])/.test(novo) && /(^|[^\d.,])1\s*$/.test(textoAntes(no))) novo = novo.replace('sacos', 'saco');
+    if (novo !== no.data) no.data = novo;
+  }
   const txt = no.data;
   const ini = txt.length - txt.trimStart().length;
   const resto = txt.slice(ini);
@@ -60,7 +84,7 @@ function varrer(raiz) {
   if (raiz.nodeType !== 1 || PULA_TAG.has(raiz.tagName)) return;
   const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
   const nos = [];
-  for (let n = w.nextNode(); n; n = w.nextNode()) if (MINUSCULA.test(n.data.trimStart())) nos.push(n);
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (MINUSCULA.test(n.data.trimStart()) || n.data.includes('sacos')) nos.push(n);
   nos.forEach(ajustar);
 }
 

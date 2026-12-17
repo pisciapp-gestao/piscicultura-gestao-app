@@ -74,6 +74,15 @@ with sync_playwright() as pw:
             txt = ''
             if 'Erro inesperado' in txt or 'undefined' in txt or 'NaN' in txt or '[object Object]' in txt:
                 problemas.append(f'{papel} {r}: texto suspeito na tela: ' + ' | '.join(x for x in txt.split('\n') if any(k in x for k in ['Erro inesperado', 'undefined', 'NaN', '[object Object]']))[:200])
+        if papel == 'dono':  # plural de saco: "1 sacos" vira "1 saco", inclusive com o número em outro elemento
+            pg.evaluate('''() => { const d = document.createElement('div'); d.id = 'pl-teste';
+              d.innerHTML = '<p id="pa"><b>1</b> sacos</p><p id="pb">18<small>sacos</small></p><p id="pc">1<small>sacos</small></p><p id="pd">faltaram 1 sacos no galpão</p><p id="pe">consumido: 21 sacos</p>';
+              document.querySelector('#view').appendChild(d); }''')
+            pg.wait_for_timeout(300)
+            got = {k: pg.inner_text('#' + k) for k in ['pa', 'pb', 'pc', 'pd', 'pe']}
+            esp = {'pa': '1 saco', 'pb': '18sacos', 'pc': '1saco', 'pd': 'Faltou 1 saco no galpão', 'pe': 'Consumido: 21 sacos'}
+            for k in esp:
+                if got[k].replace('\n', '') != esp[k]: problemas.append(f'plural de saco: {got[k]!r} (esperado {esp[k]!r})')
         print(f'{papel}: {len(ROTAS)} telas abertas')
         pg.close()
     b.close()

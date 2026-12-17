@@ -2,7 +2,7 @@
 // observações em cartões (modelo B, escolhido em 17/12/2026). Desenha com jsPDF (vetorial, texto selecionável).
 // Recebe o construtor jsPDF (com o plugin autoTable aplicado) e, opcionalmente, as fontes
 // em base64 { regular, bold } (Schibsted Grotesk). Sem fontes, usa Helvetica.
-import { maiusculaTexto } from './maiuscula.js';
+import { maiusculaTexto, pluralSacos } from './maiuscula.js';
 import { fmtNum, fmtInt, fmtData, fmtBRL, fmtPct, ROTULO_TIPO, diasEntre, plural } from './util.js';
 import { pesoMedioKg, avaliarAgua, ehTambaqui } from './calc.js';
 
@@ -44,7 +44,9 @@ const dm = (iso) => fmtData(iso).slice(0, 5);
 
 // toda frase começa com maiúscula (17/12/2026); num parágrafo quebrado em linhas, só a primeira linha.
 // cru: true para pedaço que continua a mesma linha (unidade ao lado do número)
-const comMaiuscula = (v) => (Array.isArray(v) ? v.map((l, i) => (i === 0 ? maiusculaTexto(String(l)) : l)) : maiusculaTexto(String(v)));
+const comMaiuscula = (v) => (Array.isArray(v) ? v.map((l, i) => (i === 0 ? maiusculaTexto(String(l)) : pluralSacos(String(l)))) : maiusculaTexto(String(v)));
+// unidade ao lado do número grande: "1 saco", não "1 sacos"
+export const unidadeDe = (valor, un) => (un === 'sacos' && String(valor).trim() === '1' ? 'saco' : un);
 
 let FAM = 'helvetica';
 function prepararFontes(doc, fontes) {
@@ -153,7 +155,7 @@ export function gerarPdfLote(jsPDF, d) {
       caps(k[0], x, yy + 6.5, { size: tamRot });
       const tam = String(k[1]).startsWith('R$') ? 15 : largura(k[1], 19, true) > cw - 12 ? 14 : 19;
       txt(k[1], x, yy + 15.5, { size: tam, bold: true, color: COR.rio });
-      if (k[2]) txt(k[2], x + largura(k[1], tam, true) + 1.4, yy + 15.5, { size: 8, color: COR.mudo, cru: true });
+      if (k[2]) txt(unidadeDe(k[1], k[2]), x + largura(k[1], tam, true) + 1.4, yy + 15.5, { size: 8, color: COR.mudo, cru: true });
       txt(k[3], x, yy + 20.5, { size: largura(k[3], 8, false) > cw - 8 ? 7.2 : 8, color: COR.mudo });
       if (i) linha(M + i * cw, yy, M + i * cw, yy + ch, 0.25);
     });
