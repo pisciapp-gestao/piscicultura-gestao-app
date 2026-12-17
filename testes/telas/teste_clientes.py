@@ -97,6 +97,11 @@ with sync_playwright() as pw:
         checa(cartao(pg, FB).locator('.cli-sinal').count() == 1 and 'Ração acabou' in cartao(pg, FB).locator('.cli-sinal').inner_text() and 'cli-vermelho' in cartao(pg, FB).get_attribute('class'), f'{nome}: fazenda com ração acabada fica com o cartão em vermelho e a faixa de aviso')
         checa(cartao(pg, FA).locator('.cli-sinal').count() == 1 and cartao(pg, FC).locator('.cli-sinal').count() == 0, f'{nome}: só as fazendas com problema grave ganham a faixa vermelha')
         checa(pg.evaluate("getComputedStyle(document.querySelector('.cli-sinal')).backgroundColor") not in ('rgba(0, 0, 0, 0)', 'transparent'), f'{nome}: a faixa tem fundo vermelho')
+        ops = set()
+        for _ in range(8):
+            ops.add(pg.evaluate("getComputedStyle(document.querySelector('.cli-sinal .pisca')).opacity")); pg.wait_for_timeout(150)
+        checa(len(ops) >= 2, f'{nome}: o sinal de perigo pisca de verdade, mesmo com "reduzir animações" ligado ({sorted(ops)})')
+        checa('-2 sc' in cartao(pg, FB).locator('.cli-num.ruim').inner_text() and '3,1' in cartao(pg, FA).locator('.cli-num.ruim').inner_text(), f'{nome}: ração acabada e oxigênio baixo deixam o número em vermelho')
         checa(len(probs) == 3 and pg.locator('.cli-prob li').count() >= 5, f'{nome}: um cartão por fazenda com problema, com todos os problemas dela')
         checa('Urgente' in pg.inner_text('.cli-prob.erro >> nth=0') or 'URGENTE' in pg.inner_text('.cli-prob.erro >> nth=0'), f'{nome}: fazenda com problema grave tem a etiqueta "Urgente"')
         checa(len(probs) >= 3 and 'Oxigênio baixo: 3,1 mg/L (Tanque 2)' in txt and 'Mensalidade vencida' in txt and 'Ração acabou (falta lançar a compra)' in txt and 'Parada há 10 dias' in txt, f'{nome}: lista "O que está dando errado" junta os problemas das fazendas')
