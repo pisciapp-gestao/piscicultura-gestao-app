@@ -1661,3 +1661,4 @@ body[data-pagina="placa"] #root > .carregando { margin: 1rem; }
   .cli-sec-cab { flex-direction: column; gap: .15rem; }
   .cli-prob-grade { gap: .7rem; }
 }
+@media (max-width: 520px) { .cli-cab { flex-wrap: wrap; } .cli-cab .esq { flex: 1 1 100%; } }

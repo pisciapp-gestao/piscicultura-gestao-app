@@ -62,6 +62,7 @@ def abrir(pw, vp, admin=True, sql42=True):
             if fn == 'admin_liberar_placas':
                 (est['placas'].add if corpo['p_liberar'] else est['placas'].discard)(corpo['p_fazenda']); return js(corpo['p_liberar'])
             if fn == 'admin_config': return js({'modo_piloto': False})
+            if fn == 'admin_estender_teste': return js('2027-01-16')
             if fn.startswith('admin_'): return js([])
             if fn == 'saldo_racao': return js([{'saldo_kg': 0, 'consumo_7d_kg': 0}])
             return js(None if fn == 'plano_atual' else [])
@@ -169,6 +170,17 @@ with sync_playwright() as pw:
     t = pg.inner_text('#view')
     checa('sql/42' in t and pg.locator('.cli-card').count() == 3 and pg.locator('.cli-card [data-suporte]').count() == 3, 'sem o sql/42: aviso, lista e botões de suporte')
     checa(not est['erros'], 'sem o sql/42: sem erro de JavaScript')
+    b.close()
+    # prazo do teste direto no cartão (17/12/2026): Sítio Novo está em teste até hoje → escolhe a data, soma do que falta
+    import datetime as _dt
+    b, pg, est = abrir(pw, {'width': 390, 'height': 844})
+    pg.goto(BASE + '#/clientes'); pg.wait_for_selector('.cli-card', timeout=20000); pg.wait_for_timeout(400)
+    checa(cartao(pg, FC).locator('[data-prazo]').count() == 1 and cartao(pg, FA).locator('[data-prazo]').count() == 0, 'botão "Prazo do teste" só em fazenda de teste (não na pagante)')
+    cartao(pg, FC).locator('[data-prazo]').click(); pg.wait_for_selector('.dialogo form', timeout=5000)
+    alvo = (_dt.date.today() + _dt.timedelta(days=30)).isoformat()
+    pg.fill('.dialogo [name=ate]', alvo); pg.click('.dialogo button[type=submit]'); pg.wait_for_timeout(1200)
+    checa(('admin_estender_teste', {'p_fazenda': FC, 'p_dias': 30}) in est['rpc'], 'cartão: data escolhida daqui a 30 dias manda 30 dias ao banco')
+    checa(not est['erros'], 'prazo do teste: sem erro de JavaScript')
     b.close()
     # nenhuma fazenda com problema: aviso de tudo certo
     salvo = [dict(x) for x in FAZENDAS], [dict(x) for x in ACOMP]

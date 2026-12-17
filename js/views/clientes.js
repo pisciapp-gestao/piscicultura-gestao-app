@@ -3,7 +3,7 @@
 // e "Entrar como suporte" em um toque. O painel completo (cobranças, pacotes, financeiro) continua em #/admin.
 import { icone } from '../icons.js';
 import { esc, fmtData, fmtBRL, fmtInt, fmtNum, plural, hojeISO } from '../util.js';
-import { pedirEntrarSuporte, situacaoFazenda } from './admin.js';
+import { pedirEntrarSuporte, situacaoFazenda, pedirPrazoTeste, temPrazoDeTeste } from './admin.js';
 import { pesoHoje, vivosDoLote } from '../calc.js';
 
 const ATUALIZA_MS = 60000;
@@ -102,6 +102,7 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
       <div class="cli-acoes">
         ${f.id === aqui ? '<button class="btn" type="button" data-sair>Sair do suporte</button><span class="tag ok">Você está aqui</span>'
           : `<button class="btn primario" type="button" data-suporte="${esc(f.id)}">Abrir fazenda</button>`}
+        ${temPrazoDeTeste(f) ? `<button class="btn" type="button" data-prazo="${esc(f.id)}">Prazo do teste</button>` : ''}
         <a class="btn" href="#/admin?f=${encodeURIComponent(f.id)}">Ficha e cobrança</a>
       </div>
     </article>`;
@@ -169,6 +170,13 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
       const f = fazendas.find((x) => x.id === b.dataset.suporte);
       b.disabled = true;
       try { if (!(await pedirEntrarSuporte(ctx, f))) b.disabled = false; } catch (e) { ctx.toast(e.message, 'erro'); b.disabled = false; }
+    }); });
+    el.querySelectorAll('[data-prazo]').forEach((b) => { if (b.dataset.ligado) return; b.dataset.ligado = '1'; b.addEventListener('click', async () => {
+      const f = fazendas.find((x) => x.id === b.dataset.prazo);
+      b.disabled = true;
+      try { const novo = await pedirPrazoTeste(ctx, f); if (novo) { ctx.toast(`Teste da ${f.nome} até ${fmtData(novo)}`, 'ok'); await atualizar(); } }
+      catch (e) { ctx.toast(e.message, 'erro'); }
+      b.disabled = false;
     }); });
     el.querySelectorAll('[data-sair]').forEach((b) => { if (b.dataset.ligado) return; b.dataset.ligado = '1'; b.addEventListener('click', () => ctx.sairSuporte()); });
   }
