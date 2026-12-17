@@ -36,8 +36,10 @@ export function avisosCliente(f, a, cobranca) {
     // estoque negativo (deu mais do que comprou) é sempre aviso; "acabou"/"acaba" só com peixe e ração sendo dada na semana:
     // fazenda nova, sem compra nem trato ainda, não é "acabou" (revisão 17/12/2026)
     const tratando = Number(a.lotes_ativos) > 0 && porDia > 0;
+    // já deu ração alguma vez nos lotes de agora: estoque zerado é "acabou" mesmo que tenha parado de tratar (por falta dela)
+    const jaTratou = (a.lotes || []).some((l) => Number(l.racao_kg) > 0);
     if (Number(a.lotes_ativos) > 0 && est < 0) out.push(['erro', 'Ração acabou (falta lançar a compra)']);
-    else if (tratando && est === 0) out.push(['erro', 'Ração acabou']);
+    else if (Number(a.lotes_ativos) > 0 && est === 0 && (porDia > 0 || jaTratou)) out.push(['erro', 'Ração acabou']);
     else if (tratando && est / porDia < 1) out.push(['erro', 'Ração acaba hoje']);
     else if (tratando && est / porDia < 7) out.push(['alerta', `Ração para ${plural(Math.max(0, Math.floor(est / porDia)), 'dia', 'dias')}`]);
     if (a.racao_conferir) out.push(['alerta', `Ração lançada a mais em ${plural(a.racao_conferir, 'lote', 'lotes')} (conferir)`]);

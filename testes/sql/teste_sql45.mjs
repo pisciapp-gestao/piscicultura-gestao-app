@@ -64,6 +64,15 @@ checa(!r.erro && (await q1(`select quantidade from mortalidade where uuid_local 
 const trg = await q1(`select count(*)::int n from pg_trigger where tgname = 'trg_quem_lancou_fixo'`);
 checa(trg.n >= 6, `a trava de "quem lançou" está em ${trg.n} tabelas de lançamento`);
 
+// apagar a conta de quem fez povoamento: o banco limpa o "quem lançou" sozinho e a trava deixa (revisão dos agentes)
+const P = '00000000-0000-4000-8000-0000000000e7';
+await db.exec(`insert into auth.users values ('${P}','p@x'); insert into usuarios (id, fazenda_id, nome, papel) values ('${P}', '${FZ}', 'Pedro', 'funcionario');`);
+await db.query(`insert into povoamentos (lote_id, data, quantidade, peso_total_kg, registrado_por) values ('${L2}', '2026-06-01', 10, 1, '${P}')`);
+let rr = null; try { await db.exec(`delete from auth.users where id = '${P}'`); } catch (e) { rr = e.message; }
+checa(!rr && (await q1(`select count(*)::int n from povoamentos where registrado_por is null and lote_id = '${L2}'`)).n === 1, 'apagar a conta de quem fez povoamento funciona (o povoamento fica, sem nome)' + (rr ? ': ' + rr : ''));
+r = await como(R, `update povoamentos set registrado_por = '${R}' where lote_id = '${L2}'`);
+checa(!!r.erro || (await q1(`select count(*)::int n from povoamentos where registrado_por = '${R}'`)).n === 0, 'e ninguém se coloca como autor do povoamento que ficou sem nome');
+
 // ---------- 3) transferência ----------
 const dest = (arr) => `'${JSON.stringify(arr)}'::jsonb`;
 const vivos = Number(um(await db.query(`select vivos_lote('${L1}') v`).then((x) => ({ rows: x.rows }))));
@@ -71,6 +80,8 @@ r = await como(R, `select registrar_transferencia('${g(10)}', '${L1}', '${hoje}'
 checa(/marque que o tanque ficou vazio/.test(r.erro || '') && Number((await q1(`select count(*) n from transferencias`)).n) === 0, `mais peixe (${vivos + 100}) do que o estimado (${vivos}) sem esvaziar: recusa e explica`);
 r = await como(R, `select registrar_transferencia('${g(11)}', '${L1}', '${hoje}', ${dest([{ tanque_id: T3, quantidade: 300, peso_medio_kg: 0.5, tipo: 'engorda' }])}, false)`);
 checa(!r.erro && um(r) === 1, 'parte dos peixes, sem esvaziar: salva normal' + (r.erro ? ': ' + r.erro : ''));
+r = await como(R, `select registrar_transferencia('${g(13)}', '${L1}', '${hoje}', ${dest([{ tanque_id: T3, quantidade: 10, peso_medio_kg: 0.5 }])}, null)`);
+checa(!r.erro && um(r) === 1, '"esvaziou" sem resposta (nulo) vale como não esvaziou, sem erro feio' + (r.erro ? ': ' + r.erro : ''));
 const vivos2 = Number((await q1(`select vivos_lote('${L1}') v`)).v);
 r = await como(R, `select registrar_transferencia('${g(12)}', '${L1}', '${hoje}', ${dest([{ tanque_id: T3, quantidade: vivos2 + 50, peso_medio_kg: 0.5 }])}, true)`);
 checa(!r.erro && um(r) === 1 && (await q1(`select ativo from lotes where id = '${L1}'`)).ativo === false, 'contagem maior que o estimado ESVAZIANDO o tanque: salva (a contagem na hora vale)' + (r.erro ? ': ' + r.erro : ''));

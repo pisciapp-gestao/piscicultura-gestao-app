@@ -77,12 +77,12 @@ function htmlConta(ctx) {
 }
 function ligarConta(ctx, el) {
   const s = el.querySelector('[data-sair-conta]');
-  if (s) s.addEventListener('click', () => ctx.sair());
+  if (s) s.addEventListener('click', async () => { if (await confirmar({ titulo: 'Sair da conta?', texto: 'Para voltar, entre de novo com seu e-mail e senha.', ok: 'Sair' })) ctx.sair(); });
   const t = el.querySelector('[data-trocar-senha]');
-  if (t) t.addEventListener('click', async () => {
+  const pedirSenha = async (aviso = '') => {
     if (!navigator.onLine) return ctx.toast('Precisa de internet para trocar a senha', 'erro');
     const v = await formulario({
-      titulo: 'Trocar senha', texto: 'Use pelo menos 8 caracteres, com letras e números.',
+      titulo: 'Trocar senha', texto: aviso || 'Use pelo menos 8 caracteres, com letras e números.',
       campos: [{ nome: 'a', rotulo: 'Nova senha', tipo: 'password' }, { nome: 'b', rotulo: 'Repita a nova senha', tipo: 'password' }],
       ok: 'Salvar',
       validar: ({ a, b }) => a.length < 8 ? 'A senha precisa ter pelo menos 8 caracteres.'
@@ -90,8 +90,10 @@ function ligarConta(ctx, el) {
           : a !== b ? 'As duas senhas são diferentes.' : '',
     });
     if (!v) return;
-    try { await ctx.trocarSenha(v.a); ctx.toast('Senha trocada', 'ok'); } catch (e) { ctx.toast(e.message || 'Não foi possível trocar a senha', 'erro'); }
-  });
+    // erro do servidor: a janela volta aberta, com o motivo em cima (não some com um aviso rápido)
+    try { await ctx.trocarSenha(v.a); ctx.toast('Senha trocada', 'ok'); } catch (e) { pedirSenha(`Não deu certo: ${e.message || 'tente de novo'}`); }
+  };
+  if (t) t.addEventListener('click', () => pedirSenha());
 }
 
 export async function renderAdmin(ctx, el, aba = 'fazendas', estado = { filtro: 'todas', busca: '' }) {
@@ -273,14 +275,14 @@ export async function renderAdmin(ctx, el, aba = 'fazendas', estado = { filtro: 
 
   el.innerHTML = `
     <h1>Administração</h1>
+    ${htmlConta(ctx)}
     <div class="seg" style="--n:4" role="tablist">
       <button type="button" data-aba="fazendas" class="${aba === 'fazendas' ? 'on' : ''}">Fazendas</button>
       <button type="button" data-aba="cobrancas" class="${aba === 'cobrancas' ? 'on' : ''}">Cobranças${pendentes.length ? ` (${pendentes.length})` : ''}</button>
       <button type="button" data-aba="pacotes" class="${aba === 'pacotes' ? 'on' : ''}">Pacotes</button>
       <button type="button" data-aba="financeiro" class="${aba === 'financeiro' ? 'on' : ''}">Financeiro</button>
     </div>
-    <div id="adm-corpo">${aba === 'cobrancas' ? abaCobrancas() : aba === 'pacotes' ? abaPacotes() : aba === 'financeiro' ? abaFinanceiro() : abaFazendas()}</div>
-    ${htmlConta(ctx)}`;
+    <div id="adm-corpo">${aba === 'cobrancas' ? abaCobrancas() : aba === 'pacotes' ? abaPacotes() : aba === 'financeiro' ? abaFinanceiro() : abaFazendas()}</div>`;
   ligarConta(ctx, el);
 
   el.querySelectorAll('[data-aba]').forEach((b) => b.addEventListener('click', () => recarregar(b.dataset.aba)));

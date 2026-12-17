@@ -20,7 +20,9 @@ create policy racao_consumo_update on racao_consumo for update
 create or replace function lancamento_quem_lancou_fixo() returns trigger
 language plpgsql set search_path = public as $$
 begin
-  if new.registrado_por is distinct from old.registrado_por then
+  -- exceção: a conta de quem lançou foi apagada e o banco limpa o campo sozinho (povoamentos: on delete set null)
+  if new.registrado_por is distinct from old.registrado_por
+     and not (new.registrado_por is null and not exists (select 1 from usuarios where id = old.registrado_por)) then
     raise exception 'Não dá para trocar quem fez o lançamento';
   end if;
   return new;
@@ -47,6 +49,7 @@ declare
   v_vivos_dest int; v_pm_dest numeric; v_bio_o uuid; v_bio_d uuid; v_n int := 0; v_id uuid;
 begin
   if auth.uid() is null then raise exception 'Entre na sua conta primeiro'; end if;
+  p_esvaziou := coalesce(p_esvaziou, false);
   if current_papel() is distinct from 'dono' and current_papel() is distinct from 'gerente' then
     raise exception 'Só o dono e o gerente lançam transferência';
   end if;
