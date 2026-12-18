@@ -331,7 +331,7 @@ export async function renderLancar(ctx, el, params = {}) {
   const salvosAqui = [];
   const naoContados = async (loteId, dados) => {
     try {
-      const fila = (await db.filaList()).filter((i) => i.payload && i.payload.lote_id === loteId && (i.tabela === 'mortalidade' || i.tabela === 'despescas'));
+      const fila = (await db.filaList()).filter((i) => i.payload && i.payload.lote_id === loteId && (i.tabela === 'mortalidade' || i.tabela === 'despescas') && i.status !== 'erro'); // com erro: recusado (não entrou) ou já entrou e só a venda falhou
       const naFila = new Set(fila.map((i) => i.uuid_local));
       const pend = fila.reduce((soma, i) => soma + (Number(i.payload.quantidade) || 0), 0);
       const enviados = dados && dados.lidoEm ? salvosAqui.filter((x) => x.lote_id === loteId && x.quando > dados.lidoEm && !naFila.has(x.uuid)).reduce((soma, x) => soma + x.q, 0) : 0;
@@ -348,8 +348,9 @@ export async function renderLancar(ctx, el, params = {}) {
     if (!lendo) {
       const d7 = new Date(`${hoje}T12:00:00`); d7.setDate(d7.getDate() - 6);
       const desde = d7.toISOString().slice(0, 10);
+      const lidoEm = Date.now(); // hora em que a pergunta sai: o que for enviado depois disso não está na resposta
       lendo = Promise.all([ctx.api.racaoPeriodo(desde).catch(() => []), ctx.api.resumoLotes()])
-        .then(([rac, res]) => (dadosPainel = { rac, res: Object.fromEntries((res || []).map((x) => [x.lote_id, x])), desde, lidoEm: Date.now() }))
+        .then(([rac, res]) => (dadosPainel = { rac, res: Object.fromEntries((res || []).map((x) => [x.lote_id, x])), desde, lidoEm }))
         .catch(() => null)
         .finally(() => { lendo = null; });
     }

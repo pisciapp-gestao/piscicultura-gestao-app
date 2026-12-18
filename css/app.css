@@ -1653,7 +1653,7 @@ body[data-pagina="placa"] #root > .carregando { margin: 1rem; }
 .cli-prob header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .cli-prob header b { font-size: 1rem; color: var(--tinta, #14251c); }
 .cli-urgente { font-style: normal; font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: var(--ok-tinta); color: #fff; padding: .15rem .5rem; border-radius: 999px; }
-.cli-prob ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; flex: 1; }
+.cli-prob ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; flex: 1; align-content: start; }
 .cli-prob li { position: relative; padding-left: 1rem; font-size: .9rem; color: #33463b; line-height: 1.35; }
 .cli-prob li::before { content: ""; position: absolute; left: 0; top: .45em; width: .45rem; height: .45rem; border-radius: 50%; background: #9fd0b2; }
 .cli-prob li.erro { color: var(--ok-tinta); font-weight: 600; }
@@ -1723,6 +1723,7 @@ body[data-pagina="placa"] #root > .carregando { margin: 1rem; }
 .carga-falhou .btn { min-height: 48px; }
 
 /* erros do app no painel do administrador (sql/46) */
+.cli-erros { margin-top: 1rem; }
 .cli-erros summary { cursor: pointer; display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
 .cli-erros-lista { list-style: none; margin: .8rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
 .cli-erros-lista li { display: flex; flex-wrap: wrap; gap: .2rem .4rem; font-size: .9rem; border-top: 1px solid var(--linha, #e1e8e4); padding-top: .5rem; }

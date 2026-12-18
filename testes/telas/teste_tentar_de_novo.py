@@ -88,5 +88,18 @@ with sync_playwright() as pw:
     pg.goto(BASE + '#/'); pg.wait_for_selector('nav.abas', timeout=20000)
     pg.wait_for_timeout(22000)
     checa(pg.locator('.carga-falhou').count() == 0 and pg.locator('nav.abas').count() == 1, 'app abriu normal: o aviso nunca aparece')
+    # 4) app já aberto e sem sinal: o script do PDF (jsPDF) não chega -> não pode trocar a tela por "O app não abriu"
+    est['falhar'] = 'vendor/jspdf.umd.min.js'
+    pg.evaluate("() => { const s = document.createElement('script'); s.src = 'vendor/jspdf.umd.min.js?x=' + Date.now(); document.head.appendChild(s); }")
+    pg.wait_for_timeout(1500)
+    checa(pg.locator('.carga-falhou').count() == 0 and pg.locator('nav.abas').count() == 1, 'app aberto: script do PDF que não chega não derruba a tela')
+    ctx.close()
+    # 5) sem internet: não oferece "Baixar o app de novo" (apagaria a cópia e o app não abriria mais)
+    ctx, pg, est = contexto(b, falhar='js/views/home.js')
+    pg.goto(BASE + '#/'); pg.wait_for_selector('.carga-falhou', timeout=8000)
+    pg.evaluate("() => sessionStorage.setItem('pisci-tentativas', '1')")
+    pg.add_init_script("Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false, configurable: true })")
+    pg.reload(); pg.wait_for_selector('.carga-falhou', timeout=8000)
+    checa(pg.locator('#carga-zero').count() == 0, 'sem internet: sem o botão "Baixar o app de novo"')
     ctx.close(); b.close()
 print('RESULTADO:', 'TUDO OK' if ok else 'COM FALHAS')

@@ -12,8 +12,8 @@
     if (mostrado) return;
     var root = document.getElementById('root');
     if (!root) return;
-    // o app já desenhou alguma tela: não atrapalha
-    if (motivo === 'tempo' && (!inicial || !inicial.isConnected)) return;
+    // o app já desenhou alguma tela: não atrapalha (vale também para scripts baixados depois, como o do PDF sem sinal)
+    if (!inicial || !inicial.isConnected) return;
     mostrado = true;
     var n = Number(sessionStorage.getItem(CHAVE) || 0);
     root.innerHTML =
@@ -21,7 +21,7 @@
       '<h1>O app não abriu</h1>' +
       '<p>A internet pode estar fraca ou caiu no meio. O que você já lançou continua guardado no aparelho.</p>' +
       '<button type="button" class="btn primario" id="carga-tentar">Tentar de novo</button>' +
-      (n >= 1 ? '<button type="button" class="btn" id="carga-zero">Baixar o app de novo</button>' +
+      (n >= 1 && navigator.onLine ? '<button type="button" class="btn" id="carga-zero">Baixar o app de novo</button>' +
         '<p class="mudo">Use se tentar de novo não resolver. Precisa de internet.</p>' : '') +
       '</div>';
     document.getElementById('carga-tentar').addEventListener('click', function () {
