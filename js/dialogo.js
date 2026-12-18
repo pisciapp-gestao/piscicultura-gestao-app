@@ -50,7 +50,7 @@ export function confirmar({ titulo, texto = '', ok = 'Confirmar', cancelar = 'Vo
 // Janela com campos para corrigir um registro. Devolve os valores digitados (texto, como no input) ou null se cancelar.
 // campos: [{ nome, rotulo, tipo: 'number'|'date'|'text'|'select', valor, step, min, max, inputmode, maxlength, opcoes: [[valor, rótulo]], ajuda }]
 // validar(valores) devolve a mensagem de erro (a janela continua aberta) ou nada.
-export function formulario({ titulo, texto = '', campos, ok = 'Salvar', cancelar = 'Voltar', validar }) {
+export function formulario({ titulo, texto = '', campos, ok = 'Salvar', cancelar = 'Voltar', validar, selecionar = false }) {
   return new Promise((resolve) => {
     const fundo = document.createElement('div');
     fundo.className = 'dialogo com-campo';
@@ -87,11 +87,13 @@ export function formulario({ titulo, texto = '', campos, ok = 'Salvar', cancelar
       fechar(valores);
     });
     fundo.querySelector('[data-cancelar]').addEventListener('click', () => fechar(null));
-    fundo.addEventListener('click', (e) => { if (e.target === fundo) fechar(null); });
+    // toque duplo no botão que abriu: o 2º toque cai no fundo e fechava a janela na hora
+    const abertoEm = Date.now();
+    fundo.addEventListener('click', (e) => { if (e.target === fundo && Date.now() - abertoEm > 450) fechar(null); });
     document.addEventListener('keydown', tecla);
     document.body.appendChild(fundo);
     const primeiro = form.querySelector('input, select');
-    if (primeiro) primeiro.focus({ preventScroll: true });
+    if (primeiro) { primeiro.focus({ preventScroll: true }); if (selecionar && primeiro.select) primeiro.select(); }
   });
 }
 
