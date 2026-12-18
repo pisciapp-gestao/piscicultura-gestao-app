@@ -168,6 +168,8 @@ export async function renderTransferir(ctx, el, { tanque, segHtml, ligarSeg }) {
     }
     const esvaziou = el.querySelector('#tf-esvaziou').checked;
     const total = destinos.reduce((s, d) => s + d.qtd, 0);
+    const estimados = vivosDe(lOrig);
+    if (total > estimados && !esvaziou) return mostrar(`Saem ${fmtInt(total)} peixes, mas o app estima ${fmtInt(estimados)} no ${nomeDe(origem)}. Se a contagem está certa, marque "Esvaziou o ${nomeDe(origem)}".`);
     const pequenos = destinos.filter((d) => d.g < 1 || (d.g >= 1 && d.g < 5 && lOrig.tipo === 'engorda'));
     if (pequenos.length && !(await confirmar({ titulo: 'Confira o peso médio', texto: `O peso médio é em gramas por peixe. ${pequenos.map((d) => `${nomeDe(d.tanque)}: ${fmtNum(d.g, 1)} g`).join(' · ')}. Está certo?`, ok: 'Está certo', cancelar: 'Corrigir' }))) return;
     const texto = `${fmtInt(total)} peixes saem do ${nomeDe(origem)} para ${destinos.map((d) => nomeDe(d.tanque)).join(' e ')}${esvaziou ? `. O ${nomeDe(origem)} fica vazio e o ciclo dele se encerra.` : '.'}`;

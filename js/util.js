@@ -139,6 +139,8 @@ export function traduzErro(error) {
   if (/rate limit|too many requests|security purposes/i.test(m) || c === '429' || c === 'over_email_send_rate_limit') return 'Muitos cadastros e e-mails agora. Espere uns minutos (até 1 hora) e tente de novo.';
   if (/already registered|already been registered|user_already_exists/i.test(m)) return 'Este e-mail já tem conta. Toque em "Já tenho conta" e entre.';
   if (/Password should (be at least|contain)|weak password/i.test(m)) return 'Senha fraca: use pelo menos 8 caracteres, com letras e números.';
+  if (/should be different from the old password|same_password/i.test(m)) return 'A senha nova precisa ser diferente da atual.';
+  if (/reauthenticat|requires a recent login/i.test(m)) return 'Por segurança, saia e entre de novo antes de trocar a senha.';
   if (/invalid format|Unable to validate email/i.test(m)) return 'E-mail inválido. Confira se está escrito certo.';
   return m;
 }
