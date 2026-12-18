@@ -105,7 +105,7 @@ def rodar(papel):
         except Exception: print('TELA:', pg.inner_text('#view')[:600]); print('ERROS', errs)
         rel = pg.inner_text('#view').replace('\xa0', ' ')
         checa('Peixes transferidos' in rel and '12.000' in rel, 'relatório: mostra os peixes transferidos')
-        checa('Transferências' in rel and '→' in rel and 'levaram 50 sacos' in rel, 'relatório: a transferência aparece com o custo que foi junto (1.250 kg = 50 sacos)')
+        checa('Transferências' in rel and '→' in rel and 'levaram 50 sacos' in rel.lower(), 'relatório: a transferência aparece com o custo que foi junto (1.250 kg = 50 sacos)')
         checa(pg.locator('.tf-desfazer').count() == 1, 'dono/gerente vê "Desfazer esta transferência"')
         pg.screenshot(path='transferencia_relatorio.png', full_page=True)
         b.close()

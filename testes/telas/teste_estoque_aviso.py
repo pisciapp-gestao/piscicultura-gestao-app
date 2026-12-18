@@ -56,7 +56,7 @@ def rodar(papel):
         pg.goto(BASE + '#/'); pg.wait_for_selector('nav.abas', state='attached', timeout=20000); pg.wait_for_timeout(2500)
         if papel == 'dono':
             t = pg.inner_text('#view')
-            checa(not re.search(r'[−-]\s?37', t) and 'faltou registrar a compra' in t, f'{papel}: Início não mostra saldo negativo; diz que faltou registrar a compra')
+            checa(not re.search(r'[−-]\s?37', t) and 'faltou registrar a compra' in t.lower(), f'{papel}: Início não mostra saldo negativo; diz que faltou registrar a compra')
         def lancar(tq, kg, resposta=None):
             n0 = len([p for p in posts if p[0] == 'racao_consumo'])
             pg.goto(BASE + '#/mais'); pg.wait_for_timeout(200)
@@ -93,7 +93,7 @@ def rodar(papel):
             pg.goto(BASE + '#/estoque'); pg.wait_for_timeout(1500)
             if pg.locator('[data-tipo-racao="alevino"]').count(): pg.click('[data-tipo-racao="alevino"]'); pg.wait_for_timeout(1500)
             h = pg.inner_text('.estoque-hero')
-            checa(not h.strip().startswith('−') and '−' not in h.split('\n')[1] and 'faltou registrar a compra de 37 sacos' in h, f'{papel}: Estoque (alevino) mostra 0 e "faltou registrar a compra de 37 sacos" ({h[:120]!r})')
+            checa(not h.strip().startswith('−') and '−' not in h.split('\n')[1] and 'faltou registrar a compra de 37 sacos' in h.lower(), f'{papel}: Estoque (alevino) mostra 0 e "faltou registrar a compra de 37 sacos" ({h[:120]!r})')
             pg.screenshot(path='estoque_aviso_alevino.png', full_page=True)
         print('      (outras perguntas do app que apareceram depois:', extras or 'nenhuma', ')')
         checa(not erros, f'{papel}: nenhum erro de JavaScript' + ('' if not erros else ': ' + ' | '.join(erros[:3])))

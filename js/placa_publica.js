@@ -5,6 +5,9 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, AGUA_TAMBAQUI as AG } from './config.j
 import { avaliarAgua, ehTambaqui } from './calc.js';
 import { esc, fmtNum, fmtData, diasEntre, pesoMedioTxt, ROTULO_TIPO } from './util.js';
 import { icone } from './icons.js';
+import { iniciarMaiuscula } from './maiuscula.js';
+
+iniciarMaiuscula(document.body); // toda linha de texto começa com maiúscula
 
 const LIMITE_MS = 12000;
 const DIAS_MEDICAO_VELHA = 2; // medição com mais de 2 dias: não mostra a situação de hoje com dado antigo

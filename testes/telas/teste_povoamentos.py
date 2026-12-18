@@ -89,7 +89,7 @@ with sync_playwright() as pw:
     pg.goto(BASE + f'#/tanque/{T}'); pg.wait_for_selector('.lote-dobra', timeout=15000)
     pg.locator('.lote-dobra summary').first.click(); pg.wait_for_timeout(300)
     txt = pg.inner_text('.lote-dobra')
-    checa('povoado em 2 datas' in txt, 'lote com 2 povoamentos diz "povoado em 2 datas"')
+    checa('povoado em 2 datas' in txt.lower(), 'lote com 2 povoamentos diz "povoado em 2 datas"')
     checa('01/09/2026 · 8.000 peixes' in txt and '05/09/2026 · +2.000 peixes' in txt, f'lista: 1º povoamento 8.000 (10.000 − 2.000) e +2.000 em 05/09')
     pg.screenshot(path='povoamentos_lista.png', full_page=True)
     # adicionar por tamanho: 30.000 de 5 cm

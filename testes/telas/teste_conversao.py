@@ -66,7 +66,7 @@ def rodar(pw, papel, liberada):
     if papel == 'dono' and liberada:
         checa(not cv(), 'São Carlos sem conversão informada: nada de conversão na previsão')
         pg.goto(BASE + '#/mais'); pg.wait_for_selector('#f-conv', state='attached', timeout=10000)
-        checa('não informada' in pg.inner_text('#view'), 'Fazenda › Conversão alimentar: "não informada"')
+        checa('não informada' in pg.inner_text('#view').lower(), 'Fazenda › Conversão alimentar: "não informada"')
         pg.click('details:has(#f-conv) summary'); pg.fill('#conv', '9'); pg.click('#f-conv button[type=submit]'); pg.wait_for_timeout(300)
         checa(st['ca_faz'] is None and 'entre 0,5 e 5' in pg.inner_text('#toast'), 'conversão 9 é recusada na tela')
         pg.fill('#conv', '1,9'); pg.click('#f-conv button[type=submit]'); pg.wait_for_timeout(1200)

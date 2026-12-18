@@ -112,7 +112,7 @@ def rodar(papel, largura):
         acoes = pg.eval_on_selector_all('.folha-acoes [data-acao]', 'els => els.map(e => e.dataset.acao)')
         esperado = ['racao', 'mortalidade', 'agua', 'biometria', 'manejo'] + (['despesca', 'transferencia'] if papel == 'dono' else [])
         checa(acoes == esperado, f'{rot}: janela do tanque com as ações {esperado} ({acoes})')
-        checa('dar 2 sacos' in pg.inner_text('.folha-acoes'), f'{rot}: a janela diz quanto dar de ração')
+        checa('dar 2 sacos' in pg.inner_text('.folha-acoes').lower(), f'{rot}: a janela diz quanto dar de ração')
         pg.screenshot(path=f'layout_janela_{papel}_{largura}.png')
         pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
         checa(pg.locator('.folha-acoes').count() == 0, f'{rot}: Esc fecha a janela')
