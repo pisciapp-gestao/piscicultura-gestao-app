@@ -575,6 +575,18 @@ export function criarApi(client) {
       if (error) { if (error.code === 'PGRST202' || /admin_acompanhamento/i.test(error.message || '')) return null; ok({ error }); }
       return data || [];
     },
+    // sinais por fazenda (sql/46): última contagem do estoque e erros do app em 24 h; null sem o sql/46
+    async adminSinais() {
+      const { data, error } = await client.rpc('admin_sinais');
+      if (error) return null;
+      return data || [];
+    },
+    // últimos erros do app (sql/46); null sem o sql/46
+    async adminErros(dias = 7) {
+      const { data, error } = await client.rpc('admin_erros', { p_dias: dias });
+      if (error) return null;
+      return data || [];
+    },
     async adminPacotes() { return ok(await client.rpc('admin_pacotes')) || []; },
     async adminConfig() { const d = ok(await client.rpc('admin_config')); return (Array.isArray(d) ? d[0] : d) || {}; },
     async adminConfirmarPagamento(cobranca, meses) { ok(await client.rpc('admin_confirmar_pagamento', { p_cobranca: cobranca, p_meses: meses })); },
