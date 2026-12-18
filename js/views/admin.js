@@ -63,11 +63,44 @@ function situacao(f) {
   return { rotulo, classe, grupo };
 }
 
+// administrador fora do suporte: sem a tela Fazenda, a conta (trocar senha e sair) fica aqui (revisão 17/12/2026)
+function htmlConta(ctx) {
+  if (!ctx.modoAdmin()) return '';
+  const p = ctx.state.perfil || {};
+  return `<section class="card adm-conta" aria-label="Sua conta">
+      <div><b>Sua conta</b><small>${esc(p.nome || '')} · administrador</small></div>
+      <div class="par-btns">
+        <button class="btn" type="button" data-trocar-senha>Trocar senha</button>
+        <button class="btn perigo" type="button" data-sair-conta>Sair</button>
+      </div>
+    </section>`;
+}
+function ligarConta(ctx, el) {
+  const s = el.querySelector('[data-sair-conta]');
+  if (s) s.addEventListener('click', async () => { if (await confirmar({ titulo: 'Sair da conta?', texto: 'Para voltar, entre de novo com seu e-mail e senha.', ok: 'Sair' })) ctx.sair(); });
+  const t = el.querySelector('[data-trocar-senha]');
+  const pedirSenha = async (aviso = '') => {
+    if (!navigator.onLine) return ctx.toast('Precisa de internet para trocar a senha', 'erro');
+    const v = await formulario({
+      titulo: 'Trocar senha', texto: aviso || 'Use pelo menos 8 caracteres, com letras e números.',
+      campos: [{ nome: 'a', rotulo: 'Nova senha', tipo: 'password' }, { nome: 'b', rotulo: 'Repita a nova senha', tipo: 'password' }],
+      ok: 'Salvar',
+      validar: ({ a, b }) => a.length < 8 ? 'A senha precisa ter pelo menos 8 caracteres.'
+        : (!/[a-zA-Z]/.test(a) || !/\d/.test(a)) ? 'A senha precisa ter letras e números (ex.: tilapia2026).'
+          : a !== b ? 'As duas senhas são diferentes.' : '',
+    });
+    if (!v) return;
+    // erro do servidor: a janela volta aberta, com o motivo em cima (não some com um aviso rápido)
+    try { await ctx.trocarSenha(v.a); ctx.toast('Senha trocada', 'ok'); } catch (e) { pedirSenha(`Não deu certo: ${e.message || 'tente de novo'}`); }
+  };
+  if (t) t.addEventListener('click', () => pedirSenha());
+}
+
 export async function renderAdmin(ctx, el, aba = 'fazendas', estado = { filtro: 'todas', busca: '' }) {
   if (!estado.mes) estado.mes = hojeISO().slice(0, 7);
   if (!ctx.state.admin) { el.innerHTML = '<div class="card vazio">Somente administradores do sistema.</div>'; return; }
   el.innerHTML = `<h1>Administração</h1><p class="carregando">Carregando…</p>`;
-  if (!navigator.onLine) { el.innerHTML = `<h1>Administração</h1><div class="card vazio">Precisa de internet.</div>`; return; }
+  if (!navigator.onLine) { el.innerHTML = `<h1>Administração</h1><div class="card vazio">Precisa de internet.</div>${htmlConta(ctx)}`; ligarConta(ctx, el); return; }
   const [fazendas, cobrancas, pacotes, config, fin, placasLib] = await Promise.all([
     ctx.api.adminFazendas(), ctx.api.adminCobrancas(), ctx.api.adminPacotes(), ctx.api.adminConfig(),
     aba === 'financeiro' ? ctx.api.adminFinanceiro() : Promise.resolve(undefined),
@@ -242,6 +275,7 @@ export async function renderAdmin(ctx, el, aba = 'fazendas', estado = { filtro: 
 
   el.innerHTML = `
     <h1>Administração</h1>
+    ${htmlConta(ctx)}
     <div class="seg" style="--n:4" role="tablist">
       <button type="button" data-aba="fazendas" class="${aba === 'fazendas' ? 'on' : ''}">Fazendas</button>
       <button type="button" data-aba="cobrancas" class="${aba === 'cobrancas' ? 'on' : ''}">Cobranças${pendentes.length ? ` (${pendentes.length})` : ''}</button>
@@ -249,6 +283,7 @@ export async function renderAdmin(ctx, el, aba = 'fazendas', estado = { filtro: 
       <button type="button" data-aba="financeiro" class="${aba === 'financeiro' ? 'on' : ''}">Financeiro</button>
     </div>
     <div id="adm-corpo">${aba === 'cobrancas' ? abaCobrancas() : aba === 'pacotes' ? abaPacotes() : aba === 'financeiro' ? abaFinanceiro() : abaFazendas()}</div>`;
+  ligarConta(ctx, el);
 
   el.querySelectorAll('[data-aba]').forEach((b) => b.addEventListener('click', () => recarregar(b.dataset.aba)));
   const acao = async (fn, msg) => { try { const r = await fn(); ctx.toast(typeof msg === 'function' ? msg(r) : msg, 'ok'); recarregar(); } catch (e) { ctx.toast(e.message, 'erro'); } };
