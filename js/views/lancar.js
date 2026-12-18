@@ -325,6 +325,20 @@ export async function renderLancar(ctx, el, params = {}) {
   let dadosPainel = null, lendo = null;
   // ração dos últimos 7 dias e resumo dos lotes (só com internet), lidos uma vez para o painel e para a linha do celular;
   // se o resumo falhar, não guarda nada e tenta de novo na próxima troca de tanque
+  // mortes e despescas deste lote ainda na fila (sem sinal): a cópia guardada só conta depois de enviadas.
+  // Sem isso, dava para lançar 600 mortes e depois mais 600 num lote de 1.000 peixes sem aviso (17/12/2026).
+  // E os já enviados depois que esta tela leu os números do banco (a leitura não se renova sozinha aqui).
+  const salvosAqui = [];
+  const naoContados = async (loteId, dados) => {
+    try {
+      const fila = (await db.filaList()).filter((i) => i.payload && i.payload.lote_id === loteId && (i.tabela === 'mortalidade' || i.tabela === 'despescas'));
+      const naFila = new Set(fila.map((i) => i.uuid_local));
+      const pend = fila.reduce((soma, i) => soma + (Number(i.payload.quantidade) || 0), 0);
+      const enviados = dados && dados.lidoEm ? salvosAqui.filter((x) => x.lote_id === loteId && x.quando > dados.lidoEm && !naFila.has(x.uuid)).reduce((soma, x) => soma + x.q, 0) : 0;
+      return pend + enviados;
+    } catch { return 0; }
+  };
+  const vivosAgora = async (lote, dados) => (dados && lote ? Math.max(0, vivosDoLote(lote, dados.res[lote.id]) - (await naoContados(lote.id, dados))) : null);
   const dadosGuardados = () => ctx.api.resumoGuardado().then((l) => (l ? { rac: [], res: Object.fromEntries(l.map((x) => [x.lote_id, x])), desde: '' } : null)).catch(() => null);
   // ao salvar, a conferência nunca segura o lançamento: sem resposta em 2,5 s, usa o que está guardado
   const dadosRapidos = async () => (await Promise.race([carregarDados(), new Promise((r) => setTimeout(() => r(null), 2500))])) || dadosGuardados();
@@ -335,7 +349,7 @@ export async function renderLancar(ctx, el, params = {}) {
       const d7 = new Date(`${hoje}T12:00:00`); d7.setDate(d7.getDate() - 6);
       const desde = d7.toISOString().slice(0, 10);
       lendo = Promise.all([ctx.api.racaoPeriodo(desde).catch(() => []), ctx.api.resumoLotes()])
-        .then(([rac, res]) => (dadosPainel = { rac, res: Object.fromEntries((res || []).map((x) => [x.lote_id, x])), desde }))
+        .then(([rac, res]) => (dadosPainel = { rac, res: Object.fromEntries((res || []).map((x) => [x.lote_id, x])), desde, lidoEm: Date.now() }))
         .catch(() => null)
         .finally(() => { lendo = null; });
     }
@@ -779,7 +793,7 @@ export async function renderLancar(ctx, el, params = {}) {
       payload = { ...base, tipo: despTipo, quantidade: q, peso_bruto_kg: b, peso_liquido_kg: lq, ...(preco || comprador ? { _venda: { preco_kg: preco || null, comprador: comprador || null } } : {}) };
       if (!(await pesoConferido(lote_id, q, b, data, dados))) return;
       // confere com o que o app estimava (só com internet); nunca bloqueia, porque a contagem da despesca é a real
-      const vivos = dados && lote ? vivosDoLote(lote, dados.res[lote.id]) : null;
+      const vivos = await vivosAgora(lote, dados);
       const excede = vivos != null && q > vivos;
       if (despTipo === 'total' || excede) {
         const conta = vivos == null ? '' : ` O app estimava ${plural(vivos, 'peixe', 'peixes')} no lote.`;
@@ -815,7 +829,7 @@ export async function renderLancar(ctx, el, params = {}) {
       if (!(q >= 1) || !Number.isInteger(q)) return mostrarErro('Informe a quantidade de peixes mortos (número inteiro).');
       // um zero a mais vira "1 milhão de mortos" na Início: barra mais mortos do que peixes e confere perda grande
       const lote = lotes.find((l) => l.id === lote_id), dados = await dadosRapidos();
-      const vivos = dados && lote ? vivosDoLote(lote, dados.res[lote.id]) : null;
+      const vivos = await vivosAgora(lote, dados);
       if (vivos != null && q > vivos) return mostrarErro(`O tanque tem cerca de ${plural(vivos, 'peixe vivo', 'peixes vivos')}. Confira o número (um zero a mais?). Se a contagem do lote estiver errada, peça para corrigir em Tanques.`);
       if (vivos != null && vivos > 0 && q > vivos * 0.05 && q > 50) {
         const pct = fmtNum((q / vivos) * 100, 1);
@@ -852,6 +866,7 @@ export async function renderLancar(ctx, el, params = {}) {
         registrado_por: state.perfil.id, criado_em: criadoEm, status: 'pendente', erro: null, tentativas: 0,
       });
       await db.kvSet('ultimoTanque', selTanque.value);
+      if (payload.lote_id && (tipo === 'mortalidade' || tipo === 'despesca')) salvosAqui.push({ uuid: id, lote_id: payload.lote_id, q: Number(payload.quantidade) || 0, quando: Date.now() });
     } catch (e) {
       btn.disabled = false;
       return mostrarErro('Não foi possível salvar no aparelho: ' + (e && e.message ? e.message : 'armazenamento indisponível'));
