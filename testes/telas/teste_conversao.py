@@ -24,7 +24,7 @@ def sacos(kg): return f'{round(kg / 25):,}'.replace(',', '.')
 
 def rodar(pw, papel, liberada):
     erros = []
-    st = {'ca_faz': None if liberada and papel == 'dono' else 1.9, 'ca_tq': None, 'patches': []}
+    st = {'ca_faz': None if liberada and papel == 'dono' else 1.9, 'ca_tq': None, 'patches': [], 'desde': 0}
     perfil = {'id': U, 'nome': 'Zé', 'papel': papel, 'fazenda_id': F, 'ativo': True, 'fazendas': {'nome': 'Fazenda Sol'}}
     b = pw.chromium.launch(**LANCAR); ctx = b.new_context(viewport={'width': 390, 'height': 844}, reduced_motion='reduce'); pg = ctx.new_page()
     pg.on('pageerror', lambda e: erros.append(str(e)))
@@ -39,14 +39,16 @@ def rodar(pw, papel, liberada):
             if tab == 'tanques' and 'conversao_alimentar' in corpo: st['ca_tq'] = corpo['conversao_alimentar']
             return j([], 200)
         if '/rpc/' in path:
-            if tab == 'resumo_lotes': return j([{'lote_id': L, 'racao_kg': 9000, 'mortos': 500, 'despescados': 0, 'transferidos': 0, 'ultimo_peso_medio_kg': 0.8, 'racao_desde_bio_kg': 0, 'ultima_biometria': '2026-11-10'}])
+            if tab == 'resumo_lotes': return j([{'lote_id': L, 'racao_kg': 9000, 'mortos': 500, 'despescados': 0, 'transferidos': 0, 'ultimo_peso_medio_kg': 0.8, 'racao_desde_bio_kg': st['desde'], 'ultima_biometria': '2026-11-10'}])
             return j([{'saldo_kg': 5000, 'consumo_7d_kg': 70}] if tab == 'saldo_racao' else False if tab == 'eh_admin' else None if tab in ('plano_atual', 'meu_suporte') else [])
         if tab == 'usuarios': return j(perfil if obj else [perfil])
         if tab == 'tanques': return j([{'id': T, 'nome': 'Tanque 3', 'area_ha': 1, 'peso_venda_kg': None, 'conversao_alimentar': st['ca_tq']}])
         if tab == 'lotes': return j([{'id': L, 'tanque_id': T, 'tipo': 'engorda', 'especie': 'Tambaqui', 'data_entrada': '2026-07-01', 'quantidade_inicial': 10000, 'peso_inicial_kg': 1000, 'ativo': True, 'tanques': {'nome': 'Tanque 3'}}])
-        if tab == 'resumo_lotes': return j([{'lote_id': L, 'racao_kg': 9000, 'mortos': 500, 'despescados': 0, 'transferidos': 0, 'ultimo_peso_medio_kg': 0.8, 'racao_desde_bio_kg': 0, 'ultima_biometria': '2026-11-10'}])
+        if tab == 'resumo_lotes': return j([{'lote_id': L, 'racao_kg': 9000, 'mortos': 500, 'despescados': 0, 'transferidos': 0, 'ultimo_peso_medio_kg': 0.8, 'racao_desde_bio_kg': st['desde'], 'ultima_biometria': '2026-11-10'}])
         if tab == 'biometrias' and req.method == 'GET': return j([{'id': 'b1', 'lote_id': L, 'data': '2026-11-10', 'peso_amostra_kg': 40, 'quantidade_amostrada': 50, 'registrado_por': U, 'criado_em': '2026-11-10T10:00:00Z'}])
         if tab == 'mortalidade' and req.method == 'GET': return j([{'id': 'm1', 'lote_id': L, 'data': '2026-10-01', 'quantidade': 500, 'registrado_por': U, 'criado_em': '2026-10-01T10:00:00Z'}])
+        if tab == 'racao_consumo' and req.method == 'GET' and st['desde']:
+            return j([{'id': 'r1', 'lote_id': L, 'tanque_id': T, 'data': '2026-09-01', 'quantidade_kg': 9000, 'registrado_por': U}, {'id': 'r2', 'lote_id': L, 'tanque_id': T, 'data': '2026-11-20', 'quantidade_kg': st['desde'], 'registrado_por': U}])
         if tab == 'usuario_tanques': return j([{'usuario_id': U, 'tanque_id': T}])
         if tab == 'fazendas':
             linha = {'kg_saco': 25, 'peso_venda_kg': 2.5, 'conversao_alimentar': st['ca_faz'], 'conversao_liberada': liberada}
@@ -85,6 +87,15 @@ def rodar(pw, papel, liberada):
         pg.click('[data-conv]'); pg.wait_for_selector('.dialogo input', timeout=5000)
         pg.fill('.dialogo input', ''); pg.click('.dialogo button[type=submit]'); pg.wait_for_timeout(1800)
         checa(st['ca_tq'] is None and 'conversão 1,9 da fazenda' in falta().lower(), 'apagar a do tanque volta para a da fazenda')
+        # peso único: com ração dada depois da pesagem, o topo, a barra da despesca e o relatório usam o peso da conversão
+        st['desde'] = 5000; tanque()
+        heroi = pg.locator('.td-hero > div').first.inner_text(); trilho = pg.locator('.td-prev .h-trilho-leg').first.inner_text()
+        checa('1,08' in heroi and 'pela conversão 1,9' in heroi.lower() and 'pesado 800 g' in heroi, f'topo do tanque: peso de hoje pela conversão (≈ 1,08 kg): {heroi!r}')
+        checa(trilho.startswith('1,1 kg de 2,5 kg'), f'barra da despesca usa o mesmo peso: {trilho!r}')
+        checa('1,1 kg' in falta() and '1.027' in falta(), f'quadro da ração: o mesmo peso de hoje e 1.027 sacos: {falta()!r}')
+        pg.goto(BASE + f'#/relatorio/{L}'); pg.wait_for_timeout(2500); rel = pg.inner_text('#view')
+        checa('1,08' in rel and 'pela conversão 1,9' in rel.lower(), 'relatório do lote: peso de hoje pela conversão')
+        st['desde'] = 0
     else:
         quem = f'{papel}/{"São Carlos" if liberada else "outra fazenda"}'
         checa(not cv() and 'no ciclo' not in falta(), f'{quem}: previsão sem conversão, mesmo com 1,9 gravado ({falta()!r})')
@@ -93,6 +104,9 @@ def rodar(pw, papel, liberada):
         checa('conversão 1,9' not in pg.inner_text('#view').lower() and 'no ciclo' not in pg.inner_text('#view'), f'{quem}: relatório sem a conta da conversão')
         pg.goto(BASE + '#/mais'); pg.wait_for_timeout(1200)
         checa(pg.locator('#f-conv').count() == 0 and 'Conversão alimentar' not in pg.inner_text('#view'), f'{quem}: Fazenda sem o cartão "Conversão alimentar"')
+        st['desde'] = 5000; tanque(); heroi = pg.locator('.td-hero > div').first.inner_text()
+        checa('pela conversão' not in heroi.lower() and 'pela ração' in heroi.lower(), f'{quem}: peso de hoje pela tabela, sem conversão: {heroi!r}')
+        st['desde'] = 0
         tanque()
     checa(not pg.evaluate('document.documentElement.scrollWidth > innerWidth'), f'{papel}: tela do tanque sem rolar para o lado')
     checa(not erros, f'{papel}: nenhum erro de JavaScript' + ('' if not erros else ': ' + ' | '.join(erros[:2])))

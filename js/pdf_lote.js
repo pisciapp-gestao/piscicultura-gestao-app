@@ -130,7 +130,7 @@ export function gerarPdfLote(jsPDF, d) {
   const ind = [
     ['Dias de cultivo', fmtInt(c.diasCultivo), 'dias', `desde ${fmtData(lote.data_entrada)}`],
     c.pmEstimadoG != null
-      ? ['Peso médio hoje', c.pmEstimadoG >= 1000 ? n(c.pmEstimadoG / 1000, 2) : n(c.pmEstimadoG, 0), c.pmEstimadoG >= 1000 ? 'kg estim.' : 'g estim.', c.pmAtualG != null ? `pesado ${pesoTxt(c.pmAtualG)} em ${fmtData(c.dataUltimaBio)}` : 'pela ração, sem biometria']
+      ? ['Peso médio hoje', c.pmEstimadoG >= 1000 ? n(c.pmEstimadoG / 1000, 2) : n(c.pmEstimadoG, 0), c.pmEstimadoG >= 1000 ? 'kg estim.' : 'g estim.', c.pmAtualG != null ? `pesado ${pesoTxt(c.pmAtualG)} em ${fmtData(c.dataUltimaBio)}` : c.pelaConversao ? 'pela conversão, sem biometria' : 'pela ração, sem biometria']
       : ['Peso médio atual', c.pmAtualG != null ? (c.pmAtualG >= 1000 ? n(c.pmAtualG / 1000, 2) : n(c.pmAtualG, 0)) : '-', c.pmAtualG != null ? (c.pmAtualG >= 1000 ? 'kg' : 'g') : '', c.dataUltimaBio ? `biometria de ${fmtData(c.dataUltimaBio)}` : 'sem biometria'],
     encerrado && c.despescados ? ['Peixes retirados', fmtInt(c.despescados), '', `de ${fmtInt(lote.quantidade_inicial)} na entrada`] : ['Peixes vivos', fmtInt(c.vivos), 'estim.', `de ${fmtInt(lote.quantidade_inicial)} na entrada`],
     ['Sobrevivência', c.sobrevivencia != null ? fmtPct(c.sobrevivencia) : '-', '%', `${plural(c.mortos, 'morto', 'mortos')}`],
@@ -180,7 +180,7 @@ export function gerarPdfLote(jsPDF, d) {
     ? `Peso médio de ${pesoTxt(c.pmInicialG)} na entrada para ${pesoTxt(c.pmAtualG)} em ${fmtData(c.dataUltimaBio)}${c.gpd != null ? ` (${n(c.gpd, 1)} g por dia por peixe)` : ''}.`
     : 'Sem biometria registrada. Pese uma amostra para calcular peso médio, biomassa e conversão alimentar.']);
   if (c.racaoImpossivel) obs.push(['Atenção', `Desde ${fmtData(c.estimadoDesde)} foram lançados ${n(c.racaoDesdeBio, 0)} kg de ração, mais do que esses peixes conseguem comer. Algum lançamento deve estar errado: confira a lista de ração no app.`]);
-  if (c.pmEstimadoG != null) obs.push(['Peso hoje', `Desde ${fmtData(c.estimadoDesde)} os peixes receberam ${n(c.racaoDesdeBio, 0)} kg de ração. Pela tabela de alimentação do tambaqui, ajustada ao que este lote gasta, o peso médio hoje deve estar perto de ${pesoTxt(c.pmEstimadoG)} (biomassa de ${n(c.biomassaEstimada, 0)} kg). É uma estimativa: a próxima biometria corrige.`]);
+  if (c.pmEstimadoG != null) obs.push(['Peso hoje', `Desde ${fmtData(c.estimadoDesde)} os peixes receberam ${n(c.racaoDesdeBio, 0)} kg de ração. ${c.pelaConversao ? `Pela conversão de ${n(c.pelaConversao, Math.round(c.pelaConversao * 100) % 10 ? 2 : 1)} informada pela fazenda` : 'Pela tabela de alimentação do tambaqui, ajustada ao que este lote gasta'}, o peso médio hoje deve estar perto de ${pesoTxt(c.pmEstimadoG)} (biomassa de ${n(c.biomassaEstimada, 0)} kg). É uma estimativa: a próxima biometria corrige.`]);
   const qi = Number(lote.quantidade_inicial) || 0;
   obs.push(['Sobrevivência', encerrado && c.despescados
     ? `${plural(c.mortos, 'morte registrada', 'mortes registradas')}. Na despesca total saíram ${fmtInt(c.despescados)} de ${fmtInt(qi)} peixes (${fmtPct(c.sobrevivencia ?? 0)}% de sobrevivência).`

@@ -17,14 +17,14 @@ export function htmlCardTanque(tanque, lotes, resumo, racaoHojeLocal, hoje, meta
         const dias = diasEntre(l.data_entrada, hoje);
         const vivos = r ? vivosDoLote(l, r) : null;
         // abaixo de 1 kg em gramas; acima, em kg como no resto do app (2,30 kg, não 2.300 g)
-        const ph = pesoHoje(l, r, hoje, { semEntrada: true }); // peso de hoje: última biometria + ração dada depois dela
+        const ph = pesoHoje(l, r, hoje, { semEntrada: true, conversao: cv && cv.ca }); // peso de hoje: última biometria + ração dada depois dela (na São Carlos, pela conversão)
         const kg = ph.kg;
         const pm = kg == null ? '—' : kg < 1 ? fmtNum(kg * 1000, 0) + '<em>g</em>' : fmtNum(kg, 2) + '<em>kg</em>';
         return `
         <section class="td-lote">
           ${lotes.length > 1 ? `<p class="lote-nome"><span class="fase ${faseCss(l.tipo)}"></span>${esc(nomeLote(l))}</p>` : ''}
           <div class="td-hero">
-            <div><span>${ph.estimado ? 'Peso médio hoje' : 'Peso médio atual'}</span><b>${ph.estimado ? '≈ ' : ''}${pm}</b>${ph.estimado ? `<small>pela ração${ph.kgBio != null ? ` · pesado ${ph.kgBio < 1 ? fmtNum(ph.kgBio * 1000, 0) + ' g' : fmtNum(ph.kgBio, 2) + ' kg'} em ${fmtData(r.ultima_biometria)}` : ''}</small>` : r && r.ultima_biometria ? `<small>em ${fmtData(r.ultima_biometria)}</small>` : '<small>sem biometria</small>'}${ph.impossivel ? '<small class="erro-txt">confira a ração lançada: passa do que os peixes comem</small>' : ''}</div>
+            <div><span>${ph.estimado ? 'Peso médio hoje' : 'Peso médio atual'}</span><b>${ph.estimado ? '≈ ' : ''}${pm}</b>${ph.estimado ? `<small>${ph.pelaConversao ? `pela conversão ${fmtNum(ph.pelaConversao, Math.round(ph.pelaConversao * 100) % 10 ? 2 : 1)}` : 'pela ração'}${ph.kgBio != null ? ` · pesado ${ph.kgBio < 1 ? fmtNum(ph.kgBio * 1000, 0) + ' g' : fmtNum(ph.kgBio, 2) + ' kg'} em ${fmtData(r.ultima_biometria)}` : ''}</small>` : r && r.ultima_biometria ? `<small>em ${fmtData(r.ultima_biometria)}</small>` : '<small>sem biometria</small>'}${ph.impossivel ? '<small class="erro-txt">confira a ração lançada: passa do que os peixes comem</small>' : ''}</div>
             <div><span>Ração acumulada</span><b>${r ? fmtNum(r.racao_kg, 0) + '<em>kg</em>' : '—'}</b><small>desde a entrada</small></div>
           </div>
           <div class="td-stats">
@@ -32,7 +32,7 @@ export function htmlCardTanque(tanque, lotes, resumo, racaoHojeLocal, hoje, meta
             <div><span>Peixes vivos (estim.)</span><b>${fmtInt(vivos ?? l.quantidade_inicial)}</b></div>
           </div>
           ${vivos != null && l.quantidade_inicial > 0 ? ((sv) => `<div class="td-sobre">${progresso((sv / l.quantidade_inicial) * 100, { tom: 'ok', rotulo: `Sobrevivência ${fmtPct((sv / l.quantidade_inicial) * 100)}%` })}<p class="h-trilho-leg"><span>Sobrevivência: ${fmtInt(sv)} de ${fmtInt(l.quantidade_inicial)} peixes${Number(r.despescados) ? ` (${fmtInt(r.despescados)} já despescados)` : ''}${Number(r.transferidos) ? ` (${fmtInt(r.transferidos)} transferidos)` : ''}</span><b>${fmtPct((sv / l.quantidade_inicial) * 100)}%</b></p></div>`)(Math.max(0, l.quantidade_inicial - (Number(r.mortos) || 0))) : ''}
-          ${r ? `<div class="td-prev"><div class="td-prev-cab"><span>${PROXIMA_FASE[l.tipo] ? 'Mudança de fase' : 'Despesca'}</span>${podeGerir ? `<span class="td-prev-links">${ref && ref.conversaoOk ? `<button class="link" type="button" data-conv="${esc(l.id)}">Conversão</button>` : ''}<button class="link" type="button" data-meta="${esc(l.id)}">${l.tipo === 'engorda' ? 'Peso de venda' : 'Mudar meta'}</button></span>` : ''}</div>${htmlPrevisao(previsaoDespesca(l, r, metaDe(l, metas), hoje), l.tipo)}${htmlPrevRacao(previsaoRacao(l, ph.estimado && !cv ? { ...r, ultimo_peso_medio_kg: ph.kg } : r, metaDe(l, metas), cv && cv.ca), kgSaco, l.tipo, cv && cv.origem)}</div>` : ''}
+          ${r ? `<div class="td-prev"><div class="td-prev-cab"><span>${PROXIMA_FASE[l.tipo] ? 'Mudança de fase' : 'Despesca'}</span>${podeGerir ? `<span class="td-prev-links">${ref && ref.conversaoOk ? `<button class="link" type="button" data-conv="${esc(l.id)}">Conversão</button>` : ''}<button class="link" type="button" data-meta="${esc(l.id)}">${l.tipo === 'engorda' ? 'Peso de venda' : 'Mudar meta'}</button></span>` : ''}</div>${htmlPrevisao(previsaoDespesca(l, ph.pelaConversao ? { ...r, ultimo_peso_medio_kg: ph.kg, ultima_biometria: hoje } : r, metaDe(l, metas), hoje), l.tipo)}${htmlPrevRacao(previsaoRacao(l, ph.estimado && !cv ? { ...r, ultimo_peso_medio_kg: ph.kg } : r, metaDe(l, metas), cv && cv.ca), kgSaco, l.tipo, cv && cv.origem)}</div>` : ''}
         </section>`;
       }).join('')
     : podeGerir

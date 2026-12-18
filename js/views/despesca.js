@@ -25,6 +25,8 @@ export function conversaoDe(tanque, ref) {
   if (ref && Number(ref.conversao) > 0) return { ca: Number(ref.conversao), origem: 'fazenda' };
   return null;
 }
+// conversão do produtor que vale para o lote (null fora da fazenda liberada / quem não é o dono): peso de hoje e previsão saem dela
+export const conversaoDoLote = (l, ref) => { const c = l && conversaoDe(((ref && ref.tanques) || []).find((t) => t.id === l.tanque_id), ref); return c ? c.ca : null; };
 // de onde vem o peso de venda do tanque (para o texto da tela)
 export const origemPesoVenda = (tanque, ref) => (tanque && Number(tanque.peso_venda_kg) > 0 ? 'tanque' : ref && Number(ref.pesoVenda) > 0 ? 'fazenda' : 'padrao');
 
