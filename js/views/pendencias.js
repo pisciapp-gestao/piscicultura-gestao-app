@@ -17,7 +17,7 @@ export function descricao(it, ref) {
     valor = `${fmtNum(kg, Number.isInteger(kg) ? 0 : 2)} kg (${fmtNum(sc, Number.isInteger(sc) ? 0 : 1)} ${sc > 0 && sc <= 1 ? 'saco' : 'sacos'})`;
   }
   else if (it.tabela === 'biometrias') valor = `${fmtNum(p.peso_amostra_kg, Number.isInteger(Number(p.peso_amostra_kg)) ? 0 : 3)} kg em ${plural(p.quantidade_amostrada, 'peixe', 'peixes')} (médio ${pesoMedioTxt(p.peso_amostra_kg / p.quantidade_amostrada)})`;
-  else if (it.tabela === 'qualidade_agua') valor = [p.oxigenio_mgl != null && `O₂ ${fmtNum(p.oxigenio_mgl, 1)}`, p.temperatura_c != null && `${fmtNum(p.temperatura_c, 1)} °C`, p.ph != null && `pH ${fmtNum(p.ph, 1)}`, p.amonia_mgl != null && `NH₃ ${fmtNum(p.amonia_mgl, 2)}`].filter(Boolean).join(', ');
+  else if (it.tabela === 'qualidade_agua') valor = [p.oxigenio_mgl != null && `O₂ ${fmtNum(p.oxigenio_mgl, 1)}`, p.temperatura_c != null && `${fmtNum(p.temperatura_c, 1)} °C`, p.ph != null && `pH ${fmtNum(p.ph, 1)}`, p.amonia_total_mgl != null && `amônia ${fmtNum(p.amonia_total_mgl, 2)}`, p.amonia_mgl != null && `NH₃ ${fmtNum(p.amonia_mgl, p.amonia_mgl < 0.01 ? 3 : 2)}`].filter(Boolean).join(', ');
   else if (it.tabela === 'manejos') valor = `${p.produto}, ${fmtNum(p.dose, Number.isInteger(p.dose) ? 0 : 2)} ${p.unidade}, ${p.via === 'agua' ? 'na água' : 'na ração'}`;
   else if (it.tabela === 'despescas') valor = `${p.tipo === 'total' ? 'total' : 'parcial'}, ${plural(p.quantidade, 'peixe', 'peixes')}, ${fmtNum(p.peso_bruto_kg, 0)} kg bruto`;
   else valor = `${plural(p.quantidade, 'peixe', 'peixes')}`;

@@ -85,6 +85,7 @@ export const ALERTAS = {
   biometriaDias: 30,     // lote sem pesagem há mais que isso: números estimados desatualizados
   racaoDesvio: 0.4,      // ração de hoje 40% abaixo ou acima da média do tanque na semana
   morteDiasSeguidos: 3,  // mortes no mesmo tanque por esse número de dias seguidos
+  aguaDias: 7,           // tanque com peixe sem medir a água há mais que isso
 };
 
 // Tabela de alimentação do tambaqui em viveiro escavado, Roraima (26 a 32 °C), enviada pelo cliente piloto (16/11/2026).
