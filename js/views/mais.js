@@ -37,8 +37,8 @@ export function renderMais(ctx, el) {
     ${grupos.map(htmlGrupo).join('')}
 
     <div class="card">
-      <div class="perfil-linha"><span class="avatar">${esc((p.nome || '?').trim().charAt(0).toUpperCase())}</span>
-        <div><b>${esc(p.nome)}</b><small style="display:block">${esc(ROTULO_PAPEL[p.papel] || p.papel)} · ${esc((p.fazendas && p.fazendas.nome) || '')}</small></div></div>
+      <button class="perfil-linha perfil-toque" type="button" data-meu-nome title="Trocar o seu nome"><span class="avatar" data-nome-ini>${esc((p.nome || '?').trim().charAt(0).toUpperCase())}</span>
+        <div><b data-nome-txt>${esc(p.nome)}</b><small style="display:block">${esc(ROTULO_PAPEL[p.papel] || p.papel)} · ${esc((p.fazendas && p.fazendas.nome) || '')}</small><small class="nome-dica">Toque para trocar o nome</small></div>${icone('lapis', 18)}</button>
       <div class="par-btns">
         <button class="btn" id="b-atualizar" type="button">Atualizar dados</button>
         <button class="btn perigo" id="b-sair" type="button">Sair</button>
@@ -252,6 +252,7 @@ export function renderMais(ctx, el) {
     await ctx.sincronizarAgora(true);
     ctx.toast('Dados atualizados', 'ok');
   });
+  el.querySelectorAll('[data-meu-nome]').forEach((b) => b.addEventListener('click', () => ctx.trocarMeuNome()));
   el.querySelector('#b-sair').addEventListener('click', () => ctx.sair());
   if (p.papel === 'dono' && navigator.onLine) {
     // com pacote contratado, o cartão é do plano (antes continuava "teste grátis, faltam 30 dias")

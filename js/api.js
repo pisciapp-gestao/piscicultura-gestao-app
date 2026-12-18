@@ -552,6 +552,16 @@ export function criarApi(client) {
     async atualizarUsuario(id, campos) {
       ok(await client.from('usuarios').update(campos).eq('id', id));
     },
+    // trocar o próprio nome (sql/44: vale para todo mundo). Sem o sql/44 só o dono consegue (direto na tabela).
+    async meuNome(nome, meuId) {
+      const { data, error } = await client.rpc('mudar_meu_nome', { p_nome: nome });
+      if (!error) return data;
+      if (error.code !== 'PGRST202') throw new Error(error.message || 'Não foi possível trocar o nome');
+      const limpo = String(nome || '').trim().replace(/\s+/g, ' ');
+      const r = await client.from('usuarios').update({ nome: limpo }).eq('id', meuId).select('id');
+      if (r.error || !r.data || !r.data.length) throw new Error('Ainda não dá para trocar o nome nesta conta. Falta rodar a atualização do banco (sql/44).');
+      return limpo;
+    },
     // ----- painel do administrador do sistema (sql/15). Cada função confere no banco se quem chama é administrador.
     async souAdmin() {
       const { data, error } = await client.rpc('eh_admin');
