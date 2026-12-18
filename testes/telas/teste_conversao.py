@@ -74,7 +74,7 @@ def rodar(pw, papel, liberada):
         checa('1,9 kg de ração por kg de peixe' in pg.inner_text('#view'), 'Fazenda mostra "1,9 kg de ração por kg de peixe"')
         tanque()
         esperado = sacos(9500 * (2.5 - 0.8) * 1.9)
-        checa(esperado in falta() and 'conversão 1,9 da fazenda' in falta().lower() and 'Ciclo' in falta(), f'tanque: faltam {esperado} sacos = ciclo 9.500 vivos × 1,7 kg × 1,9 − já dada ({falta()!r})')
+        checa(esperado in falta() and 'conversão 1,9 da fazenda' in falta().lower() and 'no ciclo' in falta(), f'tanque: faltam {esperado} sacos = ciclo 9.500 vivos × 1,7 kg × 1,9 − já dada ({falta()!r})')
         pg.goto(BASE + f'#/relatorio/{L}'); pg.wait_for_timeout(2500)
         checa(esperado in pg.inner_text('#view') and 'conversão 1,9 da fazenda' in pg.inner_text('#view').lower(), 'relatório do lote mostra a mesma previsão')
         tanque(); pg.click('[data-conv]'); pg.wait_for_selector('.dialogo input', timeout=5000)
@@ -87,10 +87,10 @@ def rodar(pw, papel, liberada):
         checa(st['ca_tq'] is None and 'conversão 1,9 da fazenda' in falta().lower(), 'apagar a do tanque volta para a da fazenda')
     else:
         quem = f'{papel}/{"São Carlos" if liberada else "outra fazenda"}'
-        checa(not cv() and 'Ciclo' not in falta(), f'{quem}: previsão sem conversão, mesmo com 1,9 gravado ({falta()!r})')
+        checa(not cv() and 'no ciclo' not in falta(), f'{quem}: previsão sem conversão, mesmo com 1,9 gravado ({falta()!r})')
         checa(pg.locator('[data-conv]').count() == 0, f'{quem}: sem botão "Conversão" no tanque')
         pg.goto(BASE + f'#/relatorio/{L}'); pg.wait_for_timeout(2500)
-        checa('conversão 1,9' not in pg.inner_text('#view').lower() and 'Ciclo ' not in pg.inner_text('#view'), f'{quem}: relatório sem a conta da conversão')
+        checa('conversão 1,9' not in pg.inner_text('#view').lower() and 'no ciclo' not in pg.inner_text('#view'), f'{quem}: relatório sem a conta da conversão')
         pg.goto(BASE + '#/mais'); pg.wait_for_timeout(1200)
         checa(pg.locator('#f-conv').count() == 0 and 'Conversão alimentar' not in pg.inner_text('#view'), f'{quem}: Fazenda sem o cartão "Conversão alimentar"')
         tanque()

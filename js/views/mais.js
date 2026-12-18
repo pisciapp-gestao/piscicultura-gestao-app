@@ -75,7 +75,7 @@ export function renderMais(ctx, el) {
     ${state.ref.conversaoOk ? `<details class="card form-dobra">
       <summary><span><b>Conversão alimentar</b><small>${state.ref.conversao ? `${fmtNum(state.ref.conversao, Math.round(state.ref.conversao * 100) % 10 ? 2 : 1)} kg de ração por kg de peixe` : 'não informada: usa a tabela de alimentação'}</small></span></summary>
       <div class="form">
-      <small style="display:block">Quantos kg de ração vocês gastam para cada kg de peixe ganho. O app usa para dizer quanto falta de ração até vender: ração do ciclo (peixes × peso que cada um ganha da entrada ou da última pesagem até o peso de venda × conversão) menos a ração já dada. Deixe vazio para usar a tabela de alimentação (conversão 1,6). Cada tanque pode ter a sua (na tela do tanque, em “Conversão”).</small>
+      <small style="display:block">Kg de ração para cada kg de peixe ganho. Vazio: usa a tabela de alimentação. Cada tanque pode ter a sua, em “Conversão” na tela do tanque.</small>
       <form id="f-conv" class="saco-linha"><label class="saco-campo"><span>Conversão</span>
         <span class="com-sufixo"><input id="conv" type="text" inputmode="decimal" maxlength="5" placeholder="Ex.: 1,9" value="${state.ref.conversao ? String(state.ref.conversao).replace('.', ',') : ''}"><em>kg/kg</em></span></label>
       <button class="btn primario" type="submit">Salvar</button></form></div></details>` : ''}

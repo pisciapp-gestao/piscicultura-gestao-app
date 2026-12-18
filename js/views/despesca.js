@@ -35,7 +35,7 @@ export function htmlPrevRacao(pr, kgSaco, tipo = 'engorda', origemCa = 'fazenda'
   const ate = PROXIMA_FASE[tipo] ? 'até passar de fase' : 'até vender';
   const dif = pr.fator ? Math.round(Math.abs(pr.fator - 1) * 100) : 0;
   const caTxt = pr.conversao ? `conversão ${fmtNum(pr.conversao, Math.round(pr.conversao * 100) % 10 ? 2 : 1)} ${origemCa === 'tanque' ? 'deste tanque' : 'da fazenda'}` : '';
-  const conta = pr.conversao ? `Ciclo ${sacos(pr.cicloKg)} sacos, já deu ${sacos(pr.dadoKg)} · peso pela ${caTxt}: ${pesoTxt(pr.pmCaKg)}` : '';
+  const conta = pr.conversao ? `Pela ${caTxt}: ${sacos(pr.cicloKg)} sacos no ciclo, ${sacos(pr.dadoKg)} já dados${pr.dadoKg > 0 ? `. Peso hoje ≈ ${pesoTxt(pr.pmCaKg)}` : ''}` : '';
   if (pr.prontoPelaConversao) {
     return `<div class="ra-grade ra-uma"><div class="ra-tile ra-falta ra-pronto"><span>Pronto ${ate} pela sua conta</span><b>${pesoTxt(pr.pmCaKg)}<em>por peixe</em></b>
       <small>${conta}${pr.dadoKg > pr.cicloKg ? ` · já passou ${sacos(pr.dadoKg - pr.cicloKg)} sacos do previsto` : ''}</small></div></div>`;
