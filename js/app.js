@@ -34,6 +34,7 @@ import { htmlAtalhos, atualizarLateral, marcarAtalho, pintarAtalhos } from './la
 import { registrarRota, linhaVoltar, ehAbaPrincipal } from './voltar.js';
 import { olhoNasSenhas } from './senha.js';
 import { iniciarMaiuscula } from './maiuscula.js';
+import { iniciarRegistroErros } from './erros.js';
 
 const root = document.getElementById('root');
 splashDoDia();
@@ -673,6 +674,7 @@ async function iniciar() {
     return;
   }
   client = criarCliente();
+  iniciarRegistroErros(() => client, () => !!(state.perfil && navigator.onLine)); // erros vão para o administrador (sql/46)
   api = criarApi(client);
   ctx.api = api;
 

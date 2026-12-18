@@ -5,10 +5,14 @@ import { icone } from '../icons.js';
 import { esc, fmtData, fmtBRL, fmtInt, fmtNum, plural, hojeISO } from '../util.js';
 import { pedirEntrarSuporte, situacaoFazenda, pedirPrazoTeste, temPrazoDeTeste } from './admin.js';
 import { pesoHoje, vivosDoLote } from '../calc.js';
+import { ALERTAS } from '../config.js';
 
 const ATUALIZA_MS = 60000;
 const KG_SACO = 25;
 const diasAte = (iso) => Math.round((Date.parse(String(iso).slice(0, 10)) - Date.parse(hojeISO())) / 864e5);
+// estoque sem contar há mais que isso: o saldo do app pode estar longe do galpão (alerta do administrador)
+const CONTAGEM_ADMIN_DIAS = 30;
+const diasDesde = (iso) => -diasAte(iso);
 const horaDe = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 function haQuanto(iso) {
   if (!iso) return 'nunca lançou nada';
@@ -28,7 +32,7 @@ export function avisosCliente(f, a, cobranca) {
   if (['vencido', 'carencia'].includes(p.estado)) out.push(['erro', 'Mensalidade vencida']);
   if (p.estado === 'teste_acabou') out.push(['erro', 'Teste acabou']);
   if (cobranca) out.push(['alerta', `Cobrança esperando: ${fmtBRL(cobranca.valor)}`]);
-  if (p.estado === 'teste' && p.valido_ate && diasAte(p.valido_ate) >= 0 && diasAte(p.valido_ate) <= 3) out.push(['alerta', `Teste acaba em ${plural(diasAte(p.valido_ate), 'dia', 'dias')}`]);
+  if (p.estado === 'teste' && p.valido_ate && diasAte(p.valido_ate) >= 0 && diasAte(p.valido_ate) <= 7) out.push(['alerta', `Teste acaba em ${plural(diasAte(p.valido_ate), 'dia', 'dias')}`]);
   if (a) {
     if (a.oxigenio_mgl != null && Number(a.oxigenio_mgl) < 4 && a.oxigenio_em && diasAte(a.oxigenio_em) >= -1) out.push(['erro', `Oxigênio baixo: ${fmtNum(a.oxigenio_mgl, 1)} mg/L (${esc(a.oxigenio_tanque || '')})`]);
     const est = Number(a.estoque_kg), porDia = Number(a.racao_7d_kg) / 7;
@@ -45,6 +49,17 @@ export function avisosCliente(f, a, cobranca) {
     if (a.racao_conferir) out.push(['alerta', `Ração lançada a mais em ${plural(a.racao_conferir, 'lote', 'lotes')} (conferir)`]);
     const parada = Number(a.lotes_ativos) > 0 && (!a.ultima_atividade || Date.now() - Date.parse(a.ultima_atividade) > 3 * 864e5);
     if (parada && !f.bloqueada) out.push(['alerta', a.ultima_atividade ? `Parada há ${plural(Math.floor((Date.now() - Date.parse(a.ultima_atividade)) / 864e5), 'dia', 'dias')}` : 'Nunca lançou']);
+    // alertas novos (17/12/2026): erros do app, pesagem atrasada, estoque sem contar, fazenda que não começou
+    if (Number(a.erros_24h) > 0) out.push(['alerta', `${plural(Number(a.erros_24h), 'erro', 'erros')} no app em 24 h`]);
+    if (Array.isArray(a.lotes)) {
+      const semPesar = a.lotes.filter((l) => { const ref = l.ultima_biometria || l.data_entrada; return ref && diasDesde(ref) > ALERTAS.biometriaDias; }).length;
+      if (semPesar) out.push(['alerta', `${plural(semPesar, 'lote', 'lotes')} sem pesar há mais de ${ALERTAS.biometriaDias} dias`]);
+    }
+    if (a.ultima_contagem !== undefined && Number(a.lotes_ativos) > 0) {
+      if (!a.ultima_contagem) out.push(['alerta', 'Estoque nunca contado']);
+      else if (diasDesde(a.ultima_contagem) > CONTAGEM_ADMIN_DIAS) out.push(['alerta', `Estoque sem contar há ${plural(diasDesde(a.ultima_contagem), 'dia', 'dias')}`]);
+    }
+    if (Number(a.lotes_ativos) === 0 && !f.bloqueada && ['teste', 'ativo'].includes(p.estado) && f.criado_em && diasDesde(f.criado_em) > 2) out.push(['alerta', 'Ainda sem lote cadastrado']);
     if (Number(a.mortos_7d) > 0 && Number(a.peixes_vivos) > 0 && Number(a.mortos_7d) / (Number(a.peixes_vivos) + Number(a.mortos_7d)) >= 0.02) out.push(['alerta', `${fmtInt(a.mortos_7d)} mortes na semana`]);
   }
   return out.sort((x, y) => (x[0] === 'erro' ? 0 : 1) - (y[0] === 'erro' ? 0 : 1));
@@ -59,11 +74,14 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
   el.innerHTML = '<h1>Fazendas dos clientes</h1><p class="carregando">Carregando…</p>';
   if (!navigator.onLine) { el.innerHTML = '<h1>Fazendas dos clientes</h1><div class="card vazio">Precisa de internet.</div>'; return; }
   const rota = location.hash;
-  let fazendas = [], cobrancas = [], acomp = null, quando = null, placasLib = null;
+  let fazendas = [], cobrancas = [], acomp = null, quando = null, placasLib = null, erros = null;
 
   async function carregar() {
-    const [fz, cb, ac, pl] = await Promise.all([ctx.api.adminFazendas(), ctx.api.adminCobrancas().catch(() => []), ctx.api.adminAcompanhamento(), ctx.api.adminPlacasLiberadas ? ctx.api.adminPlacasLiberadas().catch(() => null) : null]);
-    placasLib = pl;
+    const [fz, cb, ac, pl, sn, er] = await Promise.all([ctx.api.adminFazendas(), ctx.api.adminCobrancas().catch(() => []), ctx.api.adminAcompanhamento(), ctx.api.adminPlacasLiberadas ? ctx.api.adminPlacasLiberadas().catch(() => null) : null,
+      ctx.api.adminSinais ? ctx.api.adminSinais().catch(() => null) : null, ctx.api.adminErros ? ctx.api.adminErros(7).catch(() => null) : null]);
+    placasLib = pl; erros = er;
+    // sinais do sql/46 junto dos números de cada fazenda
+    if (ac && sn) for (const a of ac) { const x = sn.find((y) => y.fazenda_id === a.fazenda_id); if (x) { a.ultima_contagem = x.ultima_contagem; a.erros_24h = x.erros_24h; } }
     fazendas = fz; cobrancas = (cb || []).filter((c) => c.status === 'pendente'); acomp = comBiomassaHoje(ac); quando = new Date();
   }
   // biomassa de HOJE de cada fazenda: mesma conta das telas do cliente (última biometria + ração dada depois dela)
@@ -160,6 +178,15 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
       </article>`).join('')}</div>
     </section>`;
   }
+  // erros do app nos últimos 7 dias (sql/46): os mais recentes primeiro
+  function listaErros() {
+    if (!erros || !erros.length) return '';
+    const itens = erros.slice(0, 30).map((e) => `<li><span class="mudo">${fmtData(String(e.criado_em).slice(0, 10))} ${horaDe(new Date(e.criado_em))}</span>
+      <b>${esc(e.fazenda || 'sem fazenda')}</b>${e.pessoa ? ` · ${esc(e.pessoa)}` : ''}${e.rota ? ` · <span class="mudo">${esc(e.rota)}</span>` : ''}
+      <span class="cli-erro-msg" data-sem-maiuscula>${esc(e.mensagem)}${e.onde ? ` <span class="mudo">(${esc(e.onde)})</span>` : ''}</span></li>`).join('');
+    return `<details class="card cli-erros"><summary><b>Erros no app</b> <span class="mudo">${plural(erros.length, 'erro', 'erros')} nos últimos 7 dias</span></summary>
+      <ul class="cli-erros-lista">${itens}</ul>${erros.length > 30 ? '<p class="mudo">Mostrando os 30 mais recentes.</p>' : ''}</details>`;
+  }
   function desenhar() {
     const foco = document.activeElement && document.activeElement.id === 'cli-busca';
     el.innerHTML = `<h1>Fazendas dos clientes</h1>
@@ -167,6 +194,7 @@ export async function renderClientes(ctx, el, estado = { busca: '' }) {
       ${acomp ? '' : '<div class="aviso">Os números de cada fazenda (peixes, biomassa, ração, oxigênio) aparecem depois que o sql/42 for rodado no banco. A lista e o suporte já funcionam.</div>'}
       ${totais()}
       ${problemas()}
+      ${listaErros()}
       <div class="cli-sec-cab"><h2>Todas as fazendas</h2><span>${plural(fazendas.length, 'fazenda', 'fazendas')}</span></div>
       <label class="adm-busca cli-busca">Procurar <input id="cli-busca" type="search" placeholder="Fazenda, dono ou e-mail" value="${esc(estado.busca)}" autocomplete="off"></label>
       <div id="cli-lista" class="cli-lista">${lista()}</div>`;

@@ -1721,3 +1721,9 @@ body[data-pagina="placa"] #root > .carregando { margin: 1rem; }
 .carga-falhou h1 { margin: 0; font-size: 1.35rem; }
 .carga-falhou p { margin: 0; color: var(--tinta-2); line-height: 1.45; }
 .carga-falhou .btn { min-height: 48px; }
+
+/* erros do app no painel do administrador (sql/46) */
+.cli-erros summary { cursor: pointer; display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+.cli-erros-lista { list-style: none; margin: .8rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
+.cli-erros-lista li { display: flex; flex-wrap: wrap; gap: .2rem .4rem; font-size: .9rem; border-top: 1px solid var(--linha, #e1e8e4); padding-top: .5rem; }
+.cli-erro-msg { flex-basis: 100%; font-family: ui-monospace, monospace; font-size: .82rem; overflow-wrap: anywhere; }
