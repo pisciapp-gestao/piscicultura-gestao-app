@@ -19,7 +19,7 @@ const q1 = async (sql) => (await db.query(sql)).rows[0];
 const g = (n) => `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
 
 const FZ = um(await como(R, `select criar_fazenda('São carlos', 'Rai', '111.444.777-35')`));
-await db.exec(`update fazendas set teste_ate = current_date + 30 where id = '${FZ}'`);
+await db.exec(`update fazendas set teste_ate = hoje_local() + 30 where id = '${FZ}'`);
 const conv = async (papel, uid, nome) => { const c = um(await como(R, `select criar_convite('${papel}')`)); await como(uid, `select aceitar_convite('${c}', '${nome}')`); };
 await conv('gerente', V, 'Victor'); await conv('funcionario', F, 'Zé');
 const tq = async (nome) => (await db.query(`insert into tanques (fazenda_id, nome) values ('${FZ}', '${nome}') returning id`)).rows[0].id; // preparo direto no banco

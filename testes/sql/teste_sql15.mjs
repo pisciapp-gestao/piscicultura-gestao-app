@@ -16,7 +16,7 @@ await db.exec(`grant usage on schema public to anon, authenticated; grant select
 const id = (c) => `00000000-0000-4000-8000-0000000000${c}`;
 const [ADM, D1, FU, D2, F1, F2, T1, L1] = [id('99'), id('a1'), id('a2'), id('b1'), id('f1'), id('f2'), id('c1'), id('d1')];
 await db.exec(`insert into auth.users values ('${ADM}','adm@sistema'),('${D1}','dono1@x'),('${FU}','func@x'),('${D2}','dono2@x');
-  insert into fazendas (id, nome, teste_ate) values ('${F1}','Fazenda Um', current_date + 3),('${F2}','Fazenda Dois', null);
+  insert into fazendas (id, nome, teste_ate) values ('${F1}','Fazenda Um', hoje_local() + 3),('${F2}','Fazenda Dois', null);
   insert into usuarios (id, fazenda_id, nome, papel) values ('${D1}','${F1}','Ana','dono'),('${FU}','${F1}','Zé','funcionario'),('${D2}','${F2}','Beto','dono');
   insert into tanques (id, fazenda_id, nome) values ('${T1}','${F1}','T1');
   insert into usuario_tanques values ('${FU}','${T1}');

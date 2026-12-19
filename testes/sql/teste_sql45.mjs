@@ -24,7 +24,7 @@ const hoje = (await q1(`select (now() at time zone 'America/Boa_Vista')::date::t
 
 const FZ = um(await como(R, `select criar_fazenda('Fazenda Sol', 'Rai', '111.444.777-35')`));
 const FO = um(await como(O, `select criar_fazenda('Fazenda Outra', 'Otto', '529.982.247-25')`));
-await db.exec(`update fazendas set teste_ate = current_date + 30`);
+await db.exec(`update fazendas set teste_ate = hoje_local() + 30`);
 const conv = async (papel, uid, nome) => { const c = um(await como(R, `select criar_convite('${papel}')`)); await como(uid, `select aceitar_convite('${c}', '${nome}')`); };
 await conv('gerente', V, 'Victor'); await conv('funcionario', F, 'Zé');
 const tq = async (fz, nome) => (await db.query(`insert into tanques (fazenda_id, nome) values ('${fz}', '${nome}') returning id`)).rows[0].id;
