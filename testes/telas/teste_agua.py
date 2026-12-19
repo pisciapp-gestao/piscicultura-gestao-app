@@ -4,9 +4,12 @@ _ARQ = os.path.abspath(__file__)
 _PRE = open(os.path.join(os.path.dirname(_ARQ), 'teste_despesca.py'), encoding='utf-8').read().split('with sync_playwright() as pw:')[0]
 exec(_PRE)
 
-SEM = {'sim': False}
+SEM = {'sim': False, 'sql47': False}
 _rota = rota
 def rota(route, req):
+    # banco sem o sql/47: a coluna amonia_total_mgl não existe
+    if SEM['sql47'] and '/rest/v1/qualidade_agua' in req.url and req.method == 'POST' and 'amonia_total_mgl' in (req.post_data or ''):
+        return route.fulfill(status=400, content_type='application/json', body=json.dumps({'code': 'PGRST204', 'message': "Could not find the 'amonia_total_mgl' column of 'qualidade_agua' in the schema cache"}))
     if '/rest/v1/qualidade_agua' in req.url and req.method == 'GET' and SEM['sim']:
         return route.fulfill(status=404, content_type='application/json', body=json.dumps({'code': '42P01', 'message': 'relation "qualidade_agua" does not exist'}))
     return _rota(route, req)
@@ -61,6 +64,31 @@ with sync_playwright() as pw:
     preparar('dono', [A1]); pg = abrir_em(b, 390); form(pg)
     pg.fill('#ag-od', '0'); pg.evaluate("const b = document.querySelector('#f button[type=submit]'); b.click(); b.click();"); pg.wait_for_selector('.sucesso', timeout=10000); pg.wait_for_timeout(1000)
     checa(pg.locator('.dialogo').count() == 0 and len(env()) == 1 and env()[0]['oxigenio_mgl'] == 0, f'zero vale, sem pergunta e toque duplo grava um: {env()}'); pg.close()
+
+    # amônia: o produtor digita a TOTAL do kit; o app calcula a tóxica pelo pH e pela temperatura e grava as duas
+    preparar('dono', [A1]); pg = abrir_em(b, 390); form(pg)
+    pg.fill('#ag-ph', '8,5'); pg.fill('#ag-temp', '30'); pg.fill('#ag-am', '3'); pg.wait_for_timeout(200)
+    t = pg.inner_text('#ag-res'); checa('Amônia tóxica: 0,61 mg/L' in t and 'amônia tóxica alta' in t.lower(), f'kit 3 mg/L, pH 8,5, 30 °C: tóxica 0,61, alta: {t!r}')
+    pg.fill('#ag-ph', ''); pg.wait_for_timeout(200)
+    t = pg.inner_text('#ag-res'); checa('sem pH' in t and 'perigosa' in t, f'sem o pH: avisa que não dá para saber: {t!r}')
+    pg.fill('#ag-ph', '7'); pg.fill('#ag-temp', '28'); pg.fill('#ag-am', '1'); pg.wait_for_timeout(200)
+    t = pg.inner_text('#ag-res'); checa('Amônia tóxica: 0,007 mg/L' in t and 'Dentro da faixa' in t, f'kit 1 mg/L, pH 7: tóxica baixa, sem alarme falso: {t!r}')
+    pg.click('#f button[type=submit]'); pg.wait_for_selector('.sucesso', timeout=10000); pg.wait_for_timeout(1000)
+    x = env(); checa(len(x) == 1 and x[0]['amonia_total_mgl'] == 1 and x[0]['amonia_mgl'] == 0.007, f'grava a total do kit (1) e a tóxica calculada (0,007): {x}')
+    pg.close()
+
+    # banco ainda sem o sql/47: grava sem a total (a tóxica calculada vai) em vez de travar a fila
+    SEM['sql47'] = True; preparar('dono', [A1]); pg = abrir_em(b, 390); form(pg)
+    pg.fill('#ag-ph', '7'); pg.fill('#ag-temp', '28'); pg.fill('#ag-am', '1'); pg.click('#f button[type=submit]'); pg.wait_for_selector('.sucesso', timeout=10000); pg.wait_for_timeout(1500)
+    x = env(); checa(len(x) == 1 and 'amonia_total_mgl' not in x[0] and x[0]['amonia_mgl'] == 0.007, f'sem o sql/47: envia sem a total e com a tóxica: {x}')
+    SEM['sql47'] = False; pg.close()
+
+    # água sem medir há mais de 7 dias: aviso na Início com o botão "Medir água"
+    D9 = time.strftime('%Y-%m-%d', time.localtime(time.time() - 9 * 86400))
+    preparar('dono', [{**A1, 'data': D9, 'oxigenio_mgl': 5.5}]); pg = abrir_em(b, 390)
+    pg.goto(BASE + '#/mais'); pg.wait_for_timeout(300); pg.goto(BASE + '#/'); pg.wait_for_selector('.h-alertas', timeout=15000); pg.wait_for_timeout(500)
+    t = pg.inner_text('.h-alertas'); checa('Água sem medir' in t and 'há 9 dias' in t and pg.locator('.h-alertas a:has-text("Medir água")').count() == 1, f'Início avisa água sem medir: {t[:160]!r}')
+    pg.close()
 
     # Início, relatório e correção
     preparar('dono', [A0, A1]); pg = abrir_em(b, 390)

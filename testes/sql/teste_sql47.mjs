@@ -1,0 +1,37 @@
+// Testa o sql/47: amônia total do kit guardada junto com a tóxica calculada; pode ter só a total.
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const DIR = process.env.SQL_DIR || fileURLToPath(new URL('../../sql/', import.meta.url));
+let ok = true; const checa = (c, m) => { console.log((c ? 'OK    ' : 'FALHA ') + m); ok = ok && c; };
+const db = new PGlite();
+await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('teste.uid', true), '')::uuid $$; grant usage on schema auth to anon, authenticated;`);
+await db.exec(`grant usage on schema public to anon, authenticated;
+  alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
+  alter default privileges in schema public grant execute on functions to anon, authenticated;`);
+for (const f of readdirSync(DIR).filter((f) => /^\d\d_.*\.sql$/.test(f) && !f.startsWith('05_')).sort()) await db.exec(readFileSync(DIR + f, 'utf8'));
+await db.exec(readFileSync(DIR + '47_amonia_total.sql', 'utf8')); // de novo: pode repetir
+const D = '00000000-0000-4000-8000-0000000000a1', W = '00000000-0000-4000-8000-0000000000a3', T = '00000000-0000-4000-8000-0000000000b1';
+await db.exec(`insert into auth.users values ('${D}','d@x'), ('${W}','w@x');`);
+const como = async (uid, sql) => { await db.exec(`set role authenticated; set teste.uid = '${uid}';`); try { return { rows: (await db.query(sql)).rows }; } catch (e) { return { erro: e.message, rows: [] }; } finally { await db.exec('reset role;'); } };
+await como(D, `select criar_fazenda('Fazenda X', 'Dono', '111.444.777-35')`);
+const F = (await db.query(`select fazenda_id f from usuarios where id = '${D}'`)).rows[0].f;
+await db.exec(`insert into usuarios (id, fazenda_id, nome, papel) values ('${W}','${F}','Func','funcionario');
+  insert into tanques (id, fazenda_id, nome) values ('${T}','${F}','T1');
+  insert into usuario_tanques (usuario_id, tanque_id) values ('${W}','${T}') on conflict do nothing;`);
+const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const ins = (n, cols) => como(W, `insert into qualidade_agua (uuid_local, tanque_id, data, registrado_por, ${Object.keys(cols).join(', ')}) values ('${uuid(n)}','${T}','2026-12-18','${W}', ${Object.values(cols).join(', ')})`);
+let r = await ins(1, { ph: 7.5, temperatura_c: 29, amonia_total_mgl: 1.2, amonia_mgl: 0.024 });
+checa(!r.erro, 'funcionário grava a total do kit junto com a tóxica calculada' + (r.erro ? ': ' + r.erro : ''));
+r = await ins(2, { amonia_total_mgl: 0.8 });
+checa(!r.erro, 'pode gravar só a amônia total (sem pH e temperatura)' + (r.erro ? ': ' + r.erro : ''));
+r = await ins(3, { amonia_total_mgl: 60 });
+checa(!!r.erro, 'amônia total acima de 50 é recusada');
+r = await ins(4, { obs: `'nada'` });
+checa(!!r.erro, 'sem nenhuma medida continua recusado');
+r = await ins(5, { oxigenio_mgl: 5, amonia_mgl: 0.1 });
+checa(!r.erro, 'medição antiga (só a tóxica) continua aceita');
+const linha = (await db.query(`select amonia_total_mgl::float t, amonia_mgl::float a from qualidade_agua where uuid_local = '${uuid(1)}'`)).rows[0];
+checa(linha.t === 1.2 && linha.a === 0.024, 'guardou as duas: total 1,2 e tóxica 0,024');
+console.log('RESULTADO:', ok ? 'TUDO OK' : 'COM FALHAS'); if (!ok) process.exit(1);

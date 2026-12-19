@@ -352,9 +352,21 @@ export function fecharCiclo({ c, custoAlevino = null, despesas = 0, fechado = fa
 
 // Confere uma medição da água com a faixa do tambaqui. critico = pede ação; atencao = fora do ideal.
 export const ehTambaqui = (especie) => /tambaqui/i.test(String(especie || ''));
+// Amônia tóxica (NH3) a partir da amônia TOTAL do kit, do pH e da temperatura (Emerson et al., 1975):
+// pKa = 0,09018 + 2729,92 ÷ (T + 273,15); fração tóxica = 1 ÷ (1 + 10^(pKa − pH)).
+// Ex.: total 1 mg/L, pH 7, 28 °C → 0,007 mg/L; pH 8,5, 30 °C → 0,20 mg/L. Sem pH ou temperatura: null.
+export function amoniaToxica(total, ph, t) {
+  const n = (x) => (x == null || x === '' ? NaN : Number(x));
+  const [a, p, c] = [n(total), n(ph), n(t)];
+  if (![a, p, c].every(Number.isFinite) || a < 0) return null;
+  const pKa = 0.09018 + 2729.92 / (c + 273.15);
+  return a / (1 + 10 ** (pKa - p));
+}
 export function avaliarAgua(m) {
   const v = (k) => (m[k] == null || m[k] === '' ? null : Number(m[k]));
-  const fora = [], od = v('oxigenio_mgl'), t = v('temperatura_c'), ph = v('ph'), am = v('amonia_mgl');
+  const fora = [], od = v('oxigenio_mgl'), t = v('temperatura_c'), ph = v('ph'), total = v('amonia_total_mgl');
+  const am = v('amonia_mgl') != null ? v('amonia_mgl') : amoniaToxica(total, ph, t);
+  if (am == null && total != null) fora.push({ nivel: 'atencao', texto: `amônia total ${fmtNum(total, Number.isInteger(total) ? 0 : 2)} mg/L sem ${ph == null && t == null ? 'pH e temperatura' : ph == null ? 'pH' : 'temperatura'}: não dá para saber se está perigosa` });
   if (od != null && od < AG.oxigenio.min) fora.push({ nivel: 'critico', texto: `oxigênio baixo (${fmtNum(od, 1)} mg/L, mínimo ${AG.oxigenio.min})` });
   if (t != null && t < AG.temperatura.letal) fora.push({ nivel: 'critico', texto: `temperatura perigosa (${fmtNum(t, 1)} °C, abaixo de ${AG.temperatura.letal} causa mortalidade)` });
   else if (t != null && (t < AG.temperatura.min || t > AG.temperatura.max)) fora.push({ nivel: 'atencao', texto: `temperatura fora do ideal (${fmtNum(t, 1)} °C, ideal ${AG.temperatura.min} a ${AG.temperatura.max})` });
@@ -382,6 +394,17 @@ export function alertasManejo({ lotes, resumo, racaoHoje, mediaSemana, mortes, h
     if (crit.length) ruins.push({ tanque: t, data: m.data, problemas: crit.map((x) => x.texto) });
   }
   if (ruins.length) out.push({ tipo: 'agua', itens: ruins });
+  // 0b) água sem medir: tanque com peixe e sem medição há mais de N dias (a lista vem dos últimos 14 dias)
+  if (cfg.aguaDias > 0) {
+    const tanquesComPeixe = [...new Set(lotes.map((l) => l.tanque_id))];
+    const semMedir = [];
+    for (const t of tanquesComPeixe) {
+      const u = ultima[t];
+      const dias = u ? diasEntre(u.data, hoje) : null;
+      if (dias == null || dias > cfg.aguaDias) semMedir.push({ tanque: t, dias });
+    }
+    if (semMedir.length) out.push({ tipo: 'agua_sem', itens: semMedir.sort((a, b) => (b.dias == null ? 1e9 : b.dias) - (a.dias == null ? 1e9 : a.dias)) });
+  }
   // 1) biometria vencida: última pesagem (ou a entrada, se nunca pesou) há mais de N dias
   const vencidos = [];
   for (const l of lotes) {

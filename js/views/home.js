@@ -121,7 +121,11 @@ export async function renderHome(ctx, el) {
       const kg = (porTanque[t.id] || {}).hojeKg; if (kg) racaoHoje[t.id] = kg;
       const m = mediaKg(t.id); if (m) mediaSemana[t.id] = m;
     }
-    const als = alertasManejo({ lotes, resumo, racaoHoje, mediaSemana, mortes: mortes || [], hoje, cfg: ALERTAS, agua });
+    // "água sem medir": só se a fazenda mede a água (alguma medição em 14 dias, como a ronda) e vai por último.
+    // A medição ainda na fila (sem sinal) conta: D.ultimaAgua já junta a fila.
+    const aguaComFila = [...agua, ...Object.values(D.ultimaAgua || {})];
+    const als = alertasManejo({ lotes, resumo, racaoHoje, mediaSemana, mortes: mortes || [], hoje, cfg: { ...ALERTAS, aguaDias: D.medeAgua ? ALERTAS.aguaDias : 0 }, agua: aguaComFila })
+      .sort((a, b) => (a.tipo === 'agua_sem') - (b.tipo === 'agua_sem'));
     if (!als.length) return '';
     const nomeT = (id) => (tanques.find((t) => t.id === id) || {}).nome || 'Tanque';
     const lista = (itens, f) => { const n = itens.slice(0, 3).map(f).join(', '); return itens.length > 3 ? `${n} e mais ${itens.length - 3}` : n; };
@@ -131,6 +135,12 @@ export async function renderHome(ctx, el) {
         return `<li class="al-morte"><div><b>Água fora da faixa ${a.itens.length === 1 ? `no ${esc(nomeT(p.tanque))}` : `em ${fmtInt(a.itens.length)} tanques`}</b>
           <span>${esc(lista(a.itens, (x) => `${nomeT(x.tanque)}: ${x.problemas.join(', ')}`))}. Confira a medição e os aeradores.</span></div>
           <a class="btn mini" href="#/lancar?tipo=agua&tanque=${esc(p.tanque)}">Medir de novo</a></li>`;
+      }
+      if (a.tipo === 'agua_sem') {
+        const p = a.itens[0];
+        return `<li class="al-bio"><div><b>${a.itens.length === 1 ? `Água sem medir no ${esc(nomeT(p.tanque))}` : `${fmtInt(a.itens.length)} tanques sem medir a água`}</b>
+          <span>${esc(lista(a.itens, (x) => `${nomeT(x.tanque)} (${x.dias == null ? 'nenhuma medição em 14 dias' : `há ${fmtInt(x.dias)} dias`})`))}. Meça oxigênio, temperatura, pH e amônia pelo menos uma vez por semana, de preferência ao amanhecer.</span></div>
+          <a class="btn mini" href="#/lancar?tipo=agua&tanque=${esc(p.tanque)}">Medir água</a></li>`;
       }
       if (a.tipo === 'biometria') {
         const p = a.itens[0];
