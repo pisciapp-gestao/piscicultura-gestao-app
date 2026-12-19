@@ -19,12 +19,12 @@ const um = (r) => r.rows[0] && Object.values(r.rows[0])[0];
 const g = (n) => `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
 
 const FZ = um(await como(R, `select criar_fazenda('São carlos', 'Rai', '111.444.777-35')`));
-await db.exec(`update fazendas set teste_ate = current_date + 30 where id = '${FZ}'`);
+await db.exec(`update fazendas set teste_ate = hoje_local() + 30 where id = '${FZ}'`);
 const conv = async (papel, uid, nome) => { const c = um(await como(R, `select criar_convite('${papel}')`)); await como(uid, `select aceitar_convite('${c}', '${nome}')`); };
 await conv('gerente', V, 'Victor'); await conv('funcionario', F, 'Zé');
 const T1 = (await db.query(`insert into tanques (fazenda_id, nome) values ('${FZ}', 'Tanque 1') returning id`)).rows[0].id;
 await db.query(`insert into usuario_tanques values ('${V}', '${T1}'), ('${F}', '${T1}')`);
-const L1 = (await db.query(`insert into lotes (tanque_id, tipo, especie, data_entrada, quantidade_inicial, peso_inicial_kg) values ('${T1}', 'engorda', 'Tambaqui', current_date - 60, 10000, 5000) returning id`)).rows[0].id;
+const L1 = (await db.query(`insert into lotes (tanque_id, tipo, especie, data_entrada, quantidade_inicial, peso_inicial_kg) values ('${T1}', 'engorda', 'Tambaqui', hoje_local() - 60, 10000, 5000) returning id`)).rows[0].id;
 
 // cadastro
 let r = await como(F, `insert into racoes (fazenda_id, nome) values ('${FZ}', '28% · 6/10 mm') returning id`);
@@ -47,12 +47,12 @@ checa(!r.erro && Number(um(r)) === 950, `contagem inicial de 28%: diferença = 9
 await como(V, `select registrar_contagem_racao('${R32}', 300)`);
 
 // compra e tratos
-r = await como(V, `insert into racao_estoque (fazenda_id, data_compra, quantidade_kg, tipo_racao, racao_id) values ('${FZ}', current_date, 1000, 'engorda', '${R28}') returning id`);
+r = await como(V, `insert into racao_estoque (fazenda_id, data_compra, quantidade_kg, tipo_racao, racao_id) values ('${FZ}', hoje_local(), 1000, 'engorda', '${R28}') returning id`);
 checa(!r.erro, `compra de 40 sacos de 28% ${r.erro || ''}`);
-r = await como(F, `insert into racao_consumo (uuid_local, lote_id, tanque_id, data, quantidade_kg, registrado_por, racao_id) values ('${g(1)}', '${L1}', '${T1}', current_date - 1, 250, '${F}', '${R28}') returning id`);
+r = await como(F, `insert into racao_consumo (uuid_local, lote_id, tanque_id, data, quantidade_kg, registrado_por, racao_id) values ('${g(1)}', '${L1}', '${T1}', hoje_local() - 1, 250, '${F}', '${R28}') returning id`);
 checa(!r.erro, `trato de 250 kg de 28% ${r.erro || ''}`);
-await como(F, `insert into racao_consumo (uuid_local, lote_id, tanque_id, data, quantidade_kg, registrado_por, racao_id) values ('${g(2)}', '${L1}', '${T1}', current_date - 1, 50, '${F}', '${R32}')`);
-await como(F, `insert into racao_consumo (uuid_local, lote_id, tanque_id, data, quantidade_kg, registrado_por) values ('${g(3)}', '${L1}', '${T1}', current_date - 2, 999, '${F}')`);
+await como(F, `insert into racao_consumo (uuid_local, lote_id, tanque_id, data, quantidade_kg, registrado_por, racao_id) values ('${g(2)}', '${L1}', '${T1}', hoje_local() - 1, 50, '${F}', '${R32}')`);
+await como(F, `insert into racao_consumo (uuid_local, lote_id, tanque_id, data, quantidade_kg, registrado_por) values ('${g(3)}', '${L1}', '${T1}', hoje_local() - 2, 999, '${F}')`);
 
 const s = Object.fromEntries((await como(F, `select * from saldo_por_racao()`)).rows.map((x) => [x.racao_id, x]));
 checa(Number(s[R28].saldo_kg) === 1700, `28%: 950 contados + 1.000 comprados − 250 dados = 1.700 kg (${s[R28] && s[R28].saldo_kg})`);
@@ -70,10 +70,10 @@ checa(vis.length === 1 && vis[0].racao_id === R28, 'compras saem com a ração')
 
 // outra fazenda
 const outra = um(await como(X, `select criar_fazenda('Outra', 'Xavier', '529.982.247-25')`));
-await db.exec(`update fazendas set teste_ate = current_date + 30 where id = '${outra}'`);
+await db.exec(`update fazendas set teste_ate = hoje_local() + 30 where id = '${outra}'`);
 const RX = um(await como(X, `insert into racoes (fazenda_id, nome) values ('${outra}', 'Dele') returning id`));
 checa(um(await como(X, `select count(*)::int from racoes`)) === 1, 'outra fazenda só vê a própria ração');
-r = await como(F, `insert into racao_consumo (uuid_local, lote_id, tanque_id, data, quantidade_kg, registrado_por, racao_id) values ('${g(4)}', '${L1}', '${T1}', current_date, 10, '${F}', '${RX}')`);
+r = await como(F, `insert into racao_consumo (uuid_local, lote_id, tanque_id, data, quantidade_kg, registrado_por, racao_id) values ('${g(4)}', '${L1}', '${T1}', hoje_local(), 10, '${F}', '${RX}')`);
 checa(/não encontrada/.test(r.erro || ''), 'trato não usa ração de outra fazenda');
 r = await como(R, `select registrar_contagem_racao('${RX}', 10)`);
 checa(/não encontrada/.test(r.erro || ''), 'contagem não usa ração de outra fazenda');
