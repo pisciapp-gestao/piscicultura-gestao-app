@@ -39,7 +39,7 @@ checa(Number(s.engorda.consumo_7d_kg) === 70 && Number(s.alevino.consumo_7d_kg) 
 const tot = (await como(D1, 'select * from saldo_racao()')).rows[0];
 checa(Number(tot.saldo_kg) === 1173, 'saldo_racao() antigo continua dando o total das duas rações');
 checa((await como(D1, `select tipo_racao from racao_estoque where fornecedor = 'antiga, sem tipo'`)).rows[0].tipo_racao === 'engorda', 'compra antiga (sem tipo) fica como engorda');
-checa(!!(await como(D1, `insert into racao_estoque (fazenda_id, data_compra, quantidade_kg, tipo_racao) values ('${F1}', current_date, 10, 'peixe')`)).erro, 'tipo de ração inválido é recusado');
+checa(!!(await como(D1, `insert into racao_estoque (fazenda_id, data_compra, quantidade_kg, tipo_racao) values ('${F1}', hoje_local(), 10, 'peixe')`)).erro, 'tipo de ração inválido é recusado');
 
 let r = await como(D1, `select registrar_contagem(200, 'conferido', 'alevino') d`);
 s = await saldo(D1);

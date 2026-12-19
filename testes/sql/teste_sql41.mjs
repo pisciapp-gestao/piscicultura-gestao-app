@@ -20,7 +20,7 @@ const um = (r) => r.rows[0] && Object.values(r.rows[0])[0];
 const q1 = async (sql) => (await db.query(sql)).rows[0];
 
 const FZ = um(await como(R, `select criar_fazenda('Fazenda Sol', 'Rai', '111.444.777-35')`));
-await db.exec(`update fazendas set teste_ate = current_date + 30 where id = '${FZ}'`);
+await db.exec(`update fazendas set teste_ate = hoje_local() + 30 where id = '${FZ}'`);
 const conv = async (papel, uid, nome) => { const c = um(await como(R, `select criar_convite('${papel}')`)); await como(uid, `select aceitar_convite('${c}', '${nome}')`); };
 await conv('gerente', V, 'Victor'); await conv('funcionario', F, 'Zé');
 const T = (await db.query(`insert into tanques (fazenda_id, nome) values ('${FZ}', 'Tanque 3') returning id`)).rows[0].id;
