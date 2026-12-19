@@ -397,7 +397,7 @@ export async function renderRelatorioLote(ctx, el, id) {
       ${destaque('pH', n(u.ph, 1), '')}
       ${destaque('Amônia tóxica', u.amonia_mgl != null ? unid(n(u.amonia_mgl, 2), 'mg/L') : '—', '')}
     </div>
-    ${foraU.length ? `<p class="aviso">${foraU.map((x) => esc(x.texto[0].toUpperCase() + x.texto.slice(1))).join('<br>')}</p>` : ''}
+    ${foraU.length ? `<p class="aviso">${foraU.map((x) => esc(x.texto.startsWith('pH') ? x.texto : x.texto[0].toUpperCase() + x.texto.slice(1))).join('<br>')}</p>` : ''}
     <section class="bloco"><h2>Oxigênio ao longo do tempo (mg/L)</h2><div class="card">${svgPeso(od, { un: '', dec: 1, vazio: 'O gráfico aparece a partir da segunda medição de oxigênio.', rotulo: 'Evolução do oxigênio' })}</div></section>
     <section class="bloco"><h2>Medições e mortes do dia</h2><div class="card tabela"><table><thead><tr><th>Data</th><th class="n">O₂</th><th class="n">°C</th><th class="n">pH</th><th class="n">NH₃</th><th class="n">Mortes</th></tr></thead><tbody>
       ${[...agua].reverse().slice(0, 30).map((a) => `<tr><td>${fmtData(a.data).slice(0, 5)}${a.hora ? ` <small>${esc(a.hora)}</small>` : ''}</td><td class="n">${n(a.oxigenio_mgl, 1)}</td><td class="n">${n(a.temperatura_c, 1)}</td><td class="n">${n(a.ph, 1)}</td><td class="n">${n(a.amonia_mgl, 2)}</td><td class="n">${mortesDia[a.data] ? fmtInt(mortesDia[a.data]) : '—'}</td></tr>`).join('')}

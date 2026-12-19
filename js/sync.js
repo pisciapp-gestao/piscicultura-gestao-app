@@ -120,6 +120,11 @@ async function enviar(client, userId) {
             const { causa, ...semCausa } = it.payload;
             ({ error, status } = await client.from(it.tabela).insert(semCausa));
           }
+          // banco ainda sem a coluna "amonia_total_mgl" (sql/47 não rodado): salva sem ela (a tóxica calculada vai)
+          if (error && registro.amonia_total_mgl !== undefined && /amonia_total_mgl/i.test(error.message || '')) {
+            const { amonia_total_mgl: _t, ...semTotal } = registro;
+            if (Object.entries(semTotal).some(([k, v]) => ['oxigenio_mgl', 'temperatura_c', 'ph', 'amonia_mgl'].includes(k) && v != null)) ({ error, status } = await client.from(it.tabela).insert(semTotal));
+          }
         } catch (e) {
           error = { message: String((e && e.message) || e), code: '' };
         }

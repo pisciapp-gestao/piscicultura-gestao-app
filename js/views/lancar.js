@@ -11,7 +11,7 @@ import { ordemNatural } from './home.js';
 import { renderTransferir } from './transferir.js';
 import { corRacao } from '../graficos.js';
 import { AGUA_LIMITES, PESO_SACO_PADRAO_KG, CAUSAS_MORTE, TAXA_RACAO } from '../config.js';
-import { sugestaoRacao, vivosDoLote, indicadoresDespesca, avisoPesoMedio, avaliarAgua, ehTambaqui, tipoRacaoDoLote, faltaNoEstoque, racaoCertaAgora, racaoDaTabela, pesoHoje } from '../calc.js';
+import { sugestaoRacao, vivosDoLote, indicadoresDespesca, avisoPesoMedio, avaliarAgua, amoniaToxica, ehTambaqui, tipoRacaoDoLote, faltaNoEstoque, racaoCertaAgora, racaoDaTabela, pesoHoje } from '../calc.js';
 
 const TIPOS = {
   racao: { rotulo: 'Ração', tabela: 'racao_consumo' },
@@ -73,7 +73,7 @@ function camposDoTipo(tipo, kgSaco, verDinheiro = false) {
         <label>Oxigênio (mg/L)<input id="ag-od" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 5,2"></label>
         <label>Temperatura (°C)<input id="ag-temp" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 29"></label>
         <label>pH<input id="ag-ph" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 6,5"></label>
-        <label>Amônia tóxica (mg/L)<input id="ag-am" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,1"></label>
+        <label>Amônia total do kit (mg/L)<input id="ag-am" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,5"></label>
       </div>
       <div class="calc resultado" id="ag-res" hidden></div>
       <label>Observação <small class="mudo">(opcional)</small>
@@ -487,16 +487,24 @@ export async function renderLancar(ctx, el, params = {}) {
   }
 
   // água: mostra na hora o que está fora da faixa (só para tambaqui, a única espécie com faixa de fonte conhecida)
-  const AG_CAMPOS = [['#ag-od', 'oxigenio_mgl', 'oxigenio', 'Oxigênio'], ['#ag-temp', 'temperatura_c', 'temperatura', 'Temperatura'], ['#ag-ph', 'ph', 'ph', 'pH'], ['#ag-am', 'amonia_mgl', 'amonia', 'Amônia']];
+  const AG_CAMPOS = [['#ag-od', 'oxigenio_mgl', 'oxigenio', 'Oxigênio'], ['#ag-temp', 'temperatura_c', 'temperatura', 'Temperatura'], ['#ag-ph', 'ph', 'ph', 'pH'], ['#ag-am', 'amonia_total_mgl', 'amonia', 'Amônia total']];
   const leituraAgua = () => Object.fromEntries(AG_CAMPOS.map(([s, k]) => { const t = f.querySelector(s).value.trim(); return [k, t ? numDecimal(t) : null]; }));
   const temTambaqui = () => lotes.some((l) => l.tanque_id === selTanque.value && ehTambaqui(l.especie));
   if (tipo === 'agua') {
     const res = f.querySelector('#ag-res');
     const pintar = () => {
       const m = leituraAgua();
-      if (!temTambaqui() || Object.values(m).every((v) => v == null || !Number.isFinite(v))) { res.hidden = true; return; }
-      const fora = avaliarAgua(m);
-      res.textContent = fora.length ? fora.map((x) => x.texto[0].toUpperCase() + x.texto.slice(1)).join('\n') : 'Dentro da faixa do tambaqui.';
+      if (Object.values(m).every((v) => v == null || !Number.isFinite(v))) { res.hidden = true; return; }
+      // o kit mede a amônia total; a tóxica sai do pH e da temperatura (calc.amoniaToxica)
+      const tox = amoniaToxica(m.amonia_total_mgl, m.ph, m.temperatura_c);
+      const linhas = [];
+      if (tox != null) linhas.push(`Amônia tóxica: ${fmtNum(tox, tox < 0.01 ? 3 : 2)} mg/L (calculada pelo pH e pela temperatura)`);
+      if (temTambaqui()) {
+        const fora = avaliarAgua({ ...m, amonia_mgl: tox });
+        linhas.push(...(fora.length ? fora.map((x) => (x.texto.startsWith('pH') ? x.texto : x.texto[0].toUpperCase() + x.texto.slice(1))) : ['Dentro da faixa do tambaqui.']));
+      } else if (m.amonia_total_mgl != null && tox == null) linhas.push('Preencha o pH e a temperatura para o app calcular a amônia tóxica.');
+      if (!linhas.length) { res.hidden = true; return; }
+      res.textContent = linhas.join('\n');
       res.hidden = false;
     };
     AG_CAMPOS.forEach(([s]) => f.querySelector(s).addEventListener('input', pintar));
@@ -730,7 +738,7 @@ export async function renderLancar(ctx, el, params = {}) {
   // o lançamento em palavras: "600 kg de ração (24 sacos)", "12 peixes mortos"...
   const resumoDe = (payload) => (tipo === 'racao' ? `${kgTxt(payload.quantidade_kg)} kg de ração${payload.racao_id ? ` ${nomeRacao(payload.racao_id)}` : ''} (${sacosTxt(sacosDeKg(payload.quantidade_kg, kgSaco))})`
     : tipo === 'biometria' ? `${pesoMedioTxt(payload.peso_amostra_kg / payload.quantidade_amostrada)} de peso médio (${fmtInt(payload.quantidade_amostrada)} peixes pesados)`
-    : tipo === 'agua' ? [payload.oxigenio_mgl != null && `O₂ ${fmtNum(payload.oxigenio_mgl, 1)} mg/L`, payload.temperatura_c != null && `${fmtNum(payload.temperatura_c, 1)} °C`, payload.ph != null && `pH ${fmtNum(payload.ph, 1)}`, payload.amonia_mgl != null && `amônia ${fmtNum(payload.amonia_mgl, 2)} mg/L`].filter(Boolean).join(' · ')
+    : tipo === 'agua' ? [payload.oxigenio_mgl != null && `O₂ ${fmtNum(payload.oxigenio_mgl, 1)} mg/L`, payload.temperatura_c != null && `${fmtNum(payload.temperatura_c, 1)} °C`, payload.ph != null && `pH ${fmtNum(payload.ph, 1)}`, payload.amonia_total_mgl != null && `amônia total ${fmtNum(payload.amonia_total_mgl, 2)} mg/L`, payload.amonia_mgl != null && `tóxica ${fmtNum(payload.amonia_mgl, payload.amonia_mgl < 0.01 ? 3 : 2)} mg/L`].filter(Boolean).join(' · ')
     : tipo === 'manejo' ? `${payload.produto}: ${String(payload.dose).replace('.', ',')} ${payload.unidade} ${payload.via === 'agua' ? 'na água' : 'na ração'}`
     : tipo === 'despesca' ? `despesca ${payload.tipo}: ${plural(payload.quantidade, 'peixe', 'peixes')}, ${fmtNum(payload.peso_bruto_kg, 0)} kg bruto`
     : `${plural(payload.quantidade, 'peixe morto', 'peixes mortos')}`);
@@ -811,6 +819,8 @@ export async function renderLancar(ctx, el, params = {}) {
         m[k] = v;
       }
       if (Object.values(m).every((v) => v == null)) return mostrarErro('Preencha pelo menos uma medição.');
+      const tox = amoniaToxica(m.amonia_total_mgl, m.ph, m.temperatura_c);
+      m.amonia_mgl = tox == null ? null : Math.round(tox * 1000) / 1000; // tóxica calculada; a total do kit vai junto
       if (navigator.onLine && !(await Promise.race([ctx.api.aguaAtiva().catch(() => true), new Promise((r) => setTimeout(() => r(true), 2500))]))) return mostrarErro('A qualidade da água ainda não foi ativada neste sistema (falta rodar o sql/27 no Supabase).');
       const { lote_id: _semLote, ...semLote } = base;
       const agora = new Date();
@@ -903,7 +913,7 @@ export async function renderLancar(ctx, el, params = {}) {
         <div class="sucesso-ic">${icone('check', 34)}</div>
         <h2>${tipo === 'manejo' ? 'Probiótico salvo' : tipo === 'agua' ? 'Medição salva' : `${TIPOS[tipo].rotulo} salva`}</h2>
         <p class="sucesso-res"><b>${esc(nomeTanque)}</b> · ${esc(resumo)}</p>
-        ${tipo === 'agua' && temTambaqui() && avaliarAgua(payload).length ? `<p class="aviso">${avaliarAgua(payload).map((x) => esc(x.texto[0].toUpperCase() + x.texto.slice(1))).join('<br>')}</p>` : ''}
+        ${tipo === 'agua' && temTambaqui() && avaliarAgua(payload).length ? `<p class="aviso">${avaliarAgua(payload).map((x) => esc(x.texto.startsWith('pH') ? x.texto : x.texto[0].toUpperCase() + x.texto.slice(1))).join('<br>')}</p>` : ''}
         ${navigator.onLine ? '' : '<p class="mudo nota">Sem internet: guardado no celular. Será enviado sozinho quando a internet voltar.</p>'}
         <div class="sucesso-acoes">
           ${proximo ? `<button type="button" class="btn primario grande" id="b-proximo">Próximo: ${esc(proximo.nome)}</button>` : `<button type="button" class="btn primario grande" id="b-outro">Lançar em outro tanque</button>`}

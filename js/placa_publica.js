@@ -93,7 +93,7 @@ export function situacaoAgua(agua, hoje, tambaqui) {
   else if (fora.length) {
     const critico = fora.some((x) => x.nivel === 'critico');
     tag = `<span class="tag ${critico ? 'erro' : 'alerta'}"><i></i>Água em atenção</span>`;
-    resumo = `${fora.map((x) => x.texto.charAt(0).toUpperCase() + x.texto.slice(1)).join('; ')}. A equipe da fazenda vê o mesmo aviso no app.`;
+    resumo = `${fora.map((x) => (x.texto.startsWith('pH') ? x.texto : x.texto.charAt(0).toUpperCase() + x.texto.slice(1))).join('; ')}. A equipe da fazenda vê o mesmo aviso no app.`;
   } else { tag = '<span class="tag ok"><i></i>Água boa</span>'; resumo = `${lista.charAt(0).toUpperCase() + lista.slice(1)} dentro da faixa para o tambaqui.`; }
   const fx = (t) => (tambaqui ? t : '');
   const linhas = [
