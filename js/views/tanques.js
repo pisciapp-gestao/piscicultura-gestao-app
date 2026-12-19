@@ -5,6 +5,7 @@ import { ESPECIES } from '../config.js';
 import { esc, fmtData, fmtInt, fmtNum, hojeISO, num, ROTULO_TIPO, FASES, areaHa, progresso, fmtPct, plural } from '../util.js';
 import { lerPlanilha } from '../planilha.js';
 import { vivosDoLote, pesoHoje } from '../calc.js';
+import { conversaoDoLote } from './despesca.js';
 import * as db from '../db.js';
 import { ordemNatural } from './home.js';
 
@@ -166,7 +167,7 @@ export async function renderTanque(ctx, el, id, params = {}) {
     iniciais += Number(l.quantidade_inicial) || 0;
     const r = resumo[l.id];
     const v = vivosDoLote(l, r);
-    const pm = pesoHoje(l, r, hojeISO()).kg;
+    const pm = pesoHoje(l, r, hojeISO(), { conversao: conversaoDoLote(l, ctx.state.ref) }).kg;
     vivos += v; biomassa += v * (pm || 0);
   }
   const area = Number(tanque.area_ha) || 0;

@@ -5,7 +5,7 @@ import { ESTOQUE_ATENCAO_DIAS, ESTOQUE_CRITICO_DIAS, ESTOQUE_COBERTURA_DIAS, CON
 import { icone } from '../icons.js';
 import { pedirTexto } from '../dialogo.js';
 import { pizza, COR_FASE, ORDEM_FASE, COR_RACAO, corRacao } from '../graficos.js';
-import { metaDe, metasDe, htmlPrevisao } from './despesca.js';
+import { metaDe, metasDe, htmlPrevisao, conversaoDoLote } from './despesca.js';
 import { pintarTempo } from './tempo.js';
 import { dadosDoDia, situacaoTanque, formatosSaco, ordemNatural, statusTanque } from './dia.js';
 import { renderRonda } from './ronda.js';
@@ -169,7 +169,7 @@ export async function renderHome(ctx, el) {
       for (const l of lotes) {
         const r = resumo[l.id];
         const v = vivosDoLote(l, r);
-        const pm = pesoHoje(l, r, hojeISO()).kg; // peso de hoje: última biometria + ração dada depois dela (tambaqui)
+        const pm = pesoHoje(l, r, hojeISO(), { conversao: conversaoDoLote(l, ctx.state.ref) }).kg; // peso de hoje: última biometria + ração dada depois dela (tambaqui; na São Carlos pela conversão)
         peixes += v; kg += v * (pm || 0);
       }
       ns.push(`<div class="num"><span>Peixe na água</span><b>${kg >= 1000 ? fmtNum(kg / 1000, 1) : fmtNum(kg, 0)}<small> ${kg >= 1000 ? 't' : 'kg'}</small></b><small>${fmtInt(peixes)} peixes vivos</small></div>`);
@@ -230,7 +230,7 @@ export async function renderHome(ctx, el) {
     for (const l of lotes) {
       const r = resumo[l.id];
       const vivos = vivosDoLote(l, r);
-      const pm = pesoHoje(l, r, hojeISO()).kg;
+      const pm = pesoHoje(l, r, hojeISO(), { conversao: conversaoDoLote(l, ctx.state.ref) }).kg;
       const b = vivos * (pm || 0);
       peixes += vivos; kg += b; porT[l.tanque_id] = (porT[l.tanque_id] || 0) + b;
       porFase[l.tipo] = (porFase[l.tipo] || 0) + b;

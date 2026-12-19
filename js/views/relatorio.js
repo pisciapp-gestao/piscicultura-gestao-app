@@ -11,7 +11,7 @@ import { esc, fmtData, fmtNum, fmtInt, fmtBRL, hojeISO, num, ROTULO_TIPO, faseCs
 import { pizza, COR_FASE, ORDEM_FASE } from '../graficos.js';
 import { calcularNaIdade, fimDoLote, mediaDe, vivosDoLote, indicadoresDespesca, avisoPesoMedio, avaliarAgua, ehTambaqui, pesoHoje } from '../calc.js';
 import { calcularLote, precoMedioKg, precoRacaoDoLote, pontosPeso, pesoMedioKg, evolucaoPeso, racaoPorSemana, matrizRacao, situacaoEstoque, previsaoRacao } from '../calc.js';
-import { metaDe, metasDe, htmlPrevRacao, conversaoDe, PROXIMA_FASE } from './despesca.js';
+import { metaDe, metasDe, htmlPrevRacao, conversaoDe, conversaoDoLote, PROXIMA_FASE } from './despesca.js';
 
 export function svgPeso(pts, { un = 'g', dec = 0, vazio = 'O gráfico aparece a partir da primeira biometria.', rotulo = 'Evolução do peso médio' } = {}) {
   if (pts.length < 2) return `<p class="mudo">${vazio}</p>`;
@@ -178,7 +178,7 @@ export async function renderRelatorioLote(ctx, el, id) {
   const fim = lote.ativo || !temReg ? hoje : fimDoLote(lote, bios, mort, rac, hoje, desp, transf);
   // preço da ração que este lote come (alevino é mais cara que engorda)
   const precoLote = (l) => (ctx.verDinheiro() ? precoRacaoDoLote(compras, l.tipo) : null);
-  const c = calcularLote(lote, bios, mort, rac, fim, precoLote(lote), desp, transf);
+  const c = calcularLote(lote, bios, mort, rac, fim, precoLote(lote), desp, transf, conversaoDoLote(lote, ctx.state.ref));
   const tanqueDoLote = (lid) => { const l = (todosLotes || []).find((x) => x.id === lid); return (l && (ctx.state.ref.tanques.find((t) => t.id === l.tanque_id) || {}).nome) || 'outro tanque'; };
   const nomeTanque = lote.tanques ? lote.tanques.nome : ((ctx.state.ref.tanques.find((t) => t.id === lote.tanque_id) || {}).nome || '');
 
@@ -306,7 +306,7 @@ export async function renderRelatorioLote(ctx, el, id) {
     ${c.racaoImpossivel ? `<div class="aviso" role="alert"><p style="margin:0"><b>⚠️ Confira a ração lançada.</b> Desde ${fmtData(c.estimadoDesde)} foram lançados ${fmtNum(c.racaoDesdeBio, 0)} kg (${fmtNum(c.racaoDesdeBio / kgS, 0)} sacos), mais do que esses peixes conseguem comer. Algum lançamento deve estar errado: confira em <a href="#/relatorio/${esc(lote.id)}?aba=registros">${gerir ? 'Registros' : 'Lançamentos'}</a>.</p></div>` : ''}
     <div class="card destaques3">
       ${c.pmEstimadoG != null
-        ? destaque('Peso médio hoje', '≈ ' + pesoUnid(c.pmEstimadoG), `estimado pela ração · ${c.pmAtualG != null ? `pesado ${pesoUnid(c.pmAtualG).replace(/<\/?em>/g, ' ').trim()} em ${fmtData(c.dataUltimaBio)}` : 'sem biometria ainda'}`)
+        ? destaque('Peso médio hoje', '≈ ' + pesoUnid(c.pmEstimadoG), `${c.pelaConversao ? `pela conversão ${fmtNum(c.pelaConversao, Math.round(c.pelaConversao * 100) % 10 ? 2 : 1)}` : 'estimado pela ração'} · ${c.pmAtualG != null ? `pesado ${pesoUnid(c.pmAtualG).replace(/<\/?em>/g, ' ').trim()} em ${fmtData(c.dataUltimaBio)}` : 'sem biometria ainda'}`)
         : destaque('Peso médio atual', c.pmAtualG != null ? pesoUnid(c.pmAtualG) : '—', c.pmAtualG != null ? `em ${fmtData(c.dataUltimaBio)}` : 'sem biometria ainda')}
       ${destaque('Ração fornecida', unid(fmtNum(c.racaoTotal, 0), 'kg'), `≈ ${fmtNum(c.racaoTotal / kgS, 1)} sacos` + (c.racaoMediaDia != null ? ` · média ${fmtNum(c.racaoMediaDia, 1)} kg/dia` : ''))}
       ${destaque('Conversão alimentar', c.ca != null ? fmtNum(c.ca, 2) : '—', c.ca != null ? 'kg de ração por kg ganho' : c.caAguardaPesagem ? 'lote cadastrado em andamento: aparece depois da próxima pesagem' : c.dataUltimaBio ? 'aparece quando houver ração lançada até a última biometria' : 'precisa de biometria com ganho')}
@@ -324,7 +324,7 @@ export async function renderRelatorioLote(ctx, el, id) {
         ${ctx.verDinheiro() ? linhaNum('Custo de ração', c.custoRacao != null ? fmtBRL(c.custoRacao) : '—', c.custoRacao != null ? 'pelo preço médio pago por kg' : 'registre o valor nas compras') : ''}
         ${ctx.verDinheiro() ? linhaNum('Custo de ração por kg produzido', c.custoKgProduzido != null ? fmtBRL(c.custoKgProduzido) : '—', c.custoKgProduzido != null ? 'ração até a última biometria ÷ peixe que ganhou peso' : 'precisa de preço nas compras e biometria com ganho') : ''}
       </ul></div>
-      <p class="mudo nota">${c.pmEstimadoG != null ? 'O peso de hoje é estimado pela ração dada desde a última pesagem, pela tabela de alimentação do tambaqui ajustada ao que este lote gasta de verdade. A próxima biometria corrige. ' : ''}Valores estimados usam o peso médio da última biometria e a mortalidade registrada. Quanto mais biometrias, mais confiável.</p>
+      <p class="mudo nota">${c.pmEstimadoG != null ? (c.pelaConversao ? `O peso de hoje sai da sua conversão: peso da última pesagem + ração dada desde então ÷ (${fmtNum(c.pelaConversao, Math.round(c.pelaConversao * 100) % 10 ? 2 : 1)} × peixes vivos). A próxima biometria corrige. ` : 'O peso de hoje é estimado pela ração dada desde a última pesagem, pela tabela de alimentação do tambaqui ajustada ao que este lote gasta de verdade. A próxima biometria corrige. ') : ''}Valores estimados usam o peso médio da última biometria e a mortalidade registrada. Quanto mais biometrias, mais confiável.</p>
     </section>
     ${blocoTransf()}
     ${blocoRacaoAteVender()}
@@ -660,7 +660,7 @@ export async function renderRacaoDia(ctx, el) {
       const r0 = resumo[l.id];
       const v = vivosDoLote(l, r0);
       vivos += v;
-      const ph = pesoHoje(l, r0, hojeISO(), { semEntrada: true }); // peso de hoje (biometria + ração depois dela)
+      const ph = pesoHoje(l, r0, hojeISO(), { semEntrada: true, conversao: conversaoDoLote(l, ctx.state.ref) }); // peso de hoje (biometria + ração depois dela)
       if (ph.kg != null) bio += v * ph.kg; else temPeso = false;
     }
     return { lote, vivos, biomassaKg: temPeso && bio > 0 ? bio : null, fase: ls.every((l) => l.tipo === ls[0].tipo) ? ls[0].tipo : null };

@@ -59,7 +59,7 @@ export function pesoMedioKg(b) {
  *  - peixe despescado sai dos vivos, mas o peso bruto dele conta como ganho
  *  - lote encerrado por despesca total: números reais (peso retirado e toda a ração), sem estimativa
  */
-export function calcularLote(lote, bios, mort, rac, hoje, precoKg = null, desp = [], transf = []) {
+export function calcularLote(lote, bios, mort, rac, hoje, precoKg = null, desp = [], transf = [], conversao = null) {
   // transferências (sql/37): saídas = peixes que foram para outros tanques (não é venda); entradas = vieram de outro tanque.
   // Quem chegou já está somado na entrada do lote (quantidade e peso iniciais); a ração da origem vem junto como custo.
   const saidas = (transf || []).filter((t) => t.lote_origem === lote.id);
@@ -116,7 +116,8 @@ export function calcularLote(lote, bios, mort, rac, hoje, precoKg = null, desp =
 
   // Peso de HOJE estimado pela ração dada desde a última pesagem (tambaqui, pela tabela de alimentação).
   // Sem biometria, a base é a entrada (só se a ração foi lançada desde o começo). A próxima biometria corrige.
-  const est = !fechado && lote.ativo && ehTambaqui(lote.especie)
+  const caProd = Number(conversao) > 0 ? Number(conversao) : null; // conversão do produtor (sql/41): o peso de hoje sai dela
+  const est = !fechado && lote.ativo && (caProd || ehTambaqui(lote.especie))
     ? (() => {
       const baseData = ultima ? ultima.data : andamento ? null : lote.data_entrada;
       const pmBase = ultima ? pmAtual : pmInicial;
@@ -133,7 +134,7 @@ export function calcularLote(lote, bios, mort, rac, hoje, precoKg = null, desp =
         const esperado = racaoTabelaPorPeixe(pmDe, pmAtual) * peixesMedia;
         if (esperado > 0) fator = Math.min(2, Math.max(0.7, racaoMedida / esperado));
       }
-      return estimarPeso({ pmBase, baseData, racaoDesde, vivos, fator, hoje });
+      return estimarPeso({ pmBase, baseData, racaoDesde, vivos, fator, hoje, conversao: caProd });
     })()
     : null;
 
@@ -179,6 +180,7 @@ export function calcularLote(lote, bios, mort, rac, hoje, precoKg = null, desp =
     biomassaEstimada: est && est.pm != null ? vivos * est.pm : null,
     estimadoDesde: est ? est.baseData : null,
     racaoDesdeBio: est ? est.racaoDesde : null,
+    pelaConversao: est && est.pm != null ? est.pelaConversao || null : null, // peso de hoje pela conversão do produtor
     // ração lançada desde a pesagem é mais do que os peixes conseguem comer: avisar para conferir os lançamentos
     racaoImpossivel: !!(est && est.impossivel),
   };
@@ -559,13 +561,14 @@ export function racaoTabelaPorPeixe(pmIniKg, pmFimKg, tabela = TABELA_ALIMENTAR)
 // Núcleo da estimativa do peso de hoje (o mesmo em todas as telas): parte do peso da base (última biometria ou entrada)
 // e soma a ração dada depois dela, pela tabela, corrigida pelo fator do lote. Retorna { pm, baseData, racaoDesde, fator },
 // { pm: null, impossivel: true, ... } quando a ração não cabe nos peixes (lançada a mais), ou null (nada para estimar).
-export function estimarPeso({ pmBase, baseData, racaoDesde, vivos, fator = null, hoje }) {
+// conversao (sql/41, só a fazenda liberada): peso = base + ração dada ÷ (conversão × peixes), a conta do produtor.
+export function estimarPeso({ pmBase, baseData, racaoDesde, vivos, fator = null, hoje, conversao = null }) {
   if (!(pmBase > 0) || !baseData || !(baseData < hoje) || !(racaoDesde > 0) || !(vivos > 0)) return null;
-  const pm = pesoPelaRacao(pmBase, racaoDesde, vivos, fator);
+  const pm = conversao > 0 ? pmBase + racaoDesde / (conversao * vivos) : pesoPelaRacao(pmBase, racaoDesde, vivos, fator);
   // crescer mais que o triplo do que a tabela prevê nesses dias não acontece: é ração lançada a mais (1.000 sacos em vez de 10).
   // Triplo (não dobro): fazenda que trata acima da tabela antes da 2ª biometria não leva aviso à toa.
   const maxKg = pmBase + 3 * (pesoTabelaApos(pmBase, diasEntre(baseData, hoje)) - pmBase) + 0.005;
-  if (pm != null && pm <= maxKg) return { pm, baseData, racaoDesde, fator };
+  if (pm != null && pm <= maxKg) return { pm, baseData, racaoDesde, fator, pelaConversao: conversao > 0 ? conversao : null };
   return { pm: null, impossivel: true, baseData, racaoDesde };
 }
 
@@ -573,13 +576,14 @@ export function estimarPeso({ pmBase, baseData, racaoDesde, vivos, fator = null,
 // Tambaqui de lote ativo: estimado pela ração dada depois da última biometria (mesma conta do relatório do lote).
 // Senão (ou sem as colunas do sql/42): o peso da última biometria; sem biometria, o da entrada (semEntrada: null).
 // Retorna { kg, kgBio, estimado, desde, impossivel, racaoDesde }.
-export function pesoHoje(lote, r, hoje, { semEntrada = false } = {}) {
+export function pesoHoje(lote, r, hoje, { semEntrada = false, conversao = null } = {}) {
   const qi = Number(lote && lote.quantidade_inicial) || 0;
   const pmIni = qi > 0 ? Number(lote.peso_inicial_kg) / qi : null;
   const kgBio = r && r.ultimo_peso_medio_kg != null ? Number(r.ultimo_peso_medio_kg) : null;
   const base = kgBio ?? (semEntrada ? null : pmIni);
   const sem = { kg: base, kgBio, estimado: false, desde: null, impossivel: false, racaoDesde: null };
-  if (!lote || lote.ativo === false || !ehTambaqui(lote.especie) || !r || r.racao_desde_bio_kg == null) return sem;
+  const ca = Number(conversao) > 0 ? Number(conversao) : null;
+  if (!lote || lote.ativo === false || !(ca || ehTambaqui(lote.especie)) || !r || r.racao_desde_bio_kg == null) return sem;
   const andamento = !!(r.primeira_racao && diasEntre(lote.data_entrada, r.primeira_racao) > 7);
   const baseData = r.ultima_biometria || (andamento ? null : lote.data_entrada);
   const pmBase = r.ultima_biometria ? kgBio : pmIni;
@@ -590,10 +594,10 @@ export function pesoHoje(lote, r, hoje, { semEntrada = false } = {}) {
     const esperado = racaoTabelaPorPeixe(pmIni, kgBio) * ((qi + vivos) / 2);
     if (esperado > 0) fator = Math.min(2, Math.max(0.7, ate / esperado));
   }
-  const e = estimarPeso({ pmBase, baseData, racaoDesde: Number(r.racao_desde_bio_kg) || 0, vivos, fator, hoje });
+  const e = estimarPeso({ pmBase, baseData, racaoDesde: Number(r.racao_desde_bio_kg) || 0, vivos, fator, hoje, conversao: ca });
   if (!e) return sem;
   if (e.impossivel) return { ...sem, impossivel: true, desde: e.baseData, racaoDesde: e.racaoDesde };
-  return { kg: e.pm, kgBio, estimado: true, desde: e.baseData, impossivel: false, racaoDesde: e.racaoDesde };
+  return { kg: e.pm, kgBio, estimado: true, desde: e.baseData, impossivel: false, racaoDesde: e.racaoDesde, pelaConversao: e.pelaConversao || null };
 }
 
 // Peso médio (kg) que a tabela de alimentação prevê depois de "dias" partindo de pmKg (cada linha da tabela é uma semana;
