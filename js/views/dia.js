@@ -2,7 +2,8 @@
 // Com internet: busca no servidor e guarda; sem internet: usa o que ficou guardado + a fila do aparelho.
 import { fmtNum, hojeISO, diasEntre, ROTULO_TIPO } from '../util.js';
 import * as db from '../db.js';
-import { sugestaoRacao, avaliarAgua, ehTambaqui } from '../calc.js';
+import { sugestaoRacao, avaliarAgua, ehTambaqui, pesoHoje } from '../calc.js';
+import { conversaoDoLote } from './despesca.js';
 import { PESO_SACO_PADRAO_KG, ALERTAS, TAXA_RACAO } from '../config.js';
 
 export const ordemNatural = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR', { numeric: true, sensitivity: 'base' });
@@ -97,7 +98,8 @@ export async function dadosDoDia(ctx, { mortes: comMortes = false, saldos: comSa
   const medeAgua = Object.keys(ultimaAgua).length > 0;
 
   const lotesDe = (id) => lotes.filter((l) => l.tanque_id === id);
-  const sugestao = (id) => (semDetalhe ? null : sugestaoRacao(lotesDe(id), resumo, TAXA_RACAO));
+  const pesoPelaConversao = (l, r) => { const ca = conversaoDoLote(l, ctx.state && ctx.state.ref); return ca ? pesoHoje(l, r, hoje, { conversao: ca }).kg : null; }; // só São Carlos (dono)
+  const sugestao = (id) => (semDetalhe ? null : sugestaoRacao(lotesDe(id), resumo, TAXA_RACAO, pesoPelaConversao));
   const fase = (id) => { const ls = lotesDe(id); return ls.length > 1 ? `${ls.length} lotes` : ls.length ? ROTULO_TIPO[ls[0].tipo] || ls[0].tipo : 'Sem peixes'; };
 
   return { hoje, desde, resumo, semDetalhe, numerosGuardados, saldos, racao, mortes, agua, porTanque, porDia, dias14, mediaKg, hojeKg, status, racaoHojeLocal, ultimaAgua, medeAgua, lotesDe, sugestao, fase };
