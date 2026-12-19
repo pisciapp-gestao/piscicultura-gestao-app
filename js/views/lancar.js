@@ -11,6 +11,7 @@ import { ordemNatural } from './home.js';
 import { renderTransferir } from './transferir.js';
 import { corRacao } from '../graficos.js';
 import { AGUA_LIMITES, PESO_SACO_PADRAO_KG, CAUSAS_MORTE, TAXA_RACAO } from '../config.js';
+import { conversaoDoLote } from './despesca.js';
 import { sugestaoRacao, vivosDoLote, indicadoresDespesca, avisoPesoMedio, avaliarAgua, amoniaToxica, ehTambaqui, tipoRacaoDoLote, faltaNoEstoque, racaoCertaAgora, racaoDaTabela, pesoHoje } from '../calc.js';
 
 const TIPOS = {
@@ -381,7 +382,7 @@ export async function renderLancar(ctx, el, params = {}) {
       const r = dadosPainel && dadosPainel.res[l.id];
       ini += Number(l.quantidade_inicial) || 0; mortos += Number(r && r.mortos) || 0;
       vivos += vivosDoLote(l, r);
-      const ph = pesoHoje(l, r, hojeISO(), { semEntrada: true }); if (ph.kg != null) pm = ph.kg;
+      const ph = pesoHoje(l, r, hojeISO(), { semEntrada: true, conversao: conversaoDoLote(l, ctx.state.ref) }); if (ph.kg != null) pm = ph.kg;
     }
     painel.innerHTML = `
       <p class="lc-cab">Resumo do tanque</p>
@@ -416,7 +417,7 @@ export async function renderLancar(ctx, el, params = {}) {
     for (const l of doTanque) {
       const r = d.res[l.id], qi = Number(l.quantidade_inicial) || 0;
       const v = vivosDoLote(l, r);
-      const p = pesoHoje(l, r, hojeISO()).kg;
+      const p = pesoHoje(l, r, hojeISO(), { conversao: conversaoDoLote(l, ctx.state.ref) }).kg;
       vivos += v;
       if (p != null) kg += v * p;
       if (doTanque.length === 1) pm = p;
@@ -582,19 +583,21 @@ export async function renderLancar(ctx, el, params = {}) {
   }
   mostrarUltima();
 
+  // São Carlos (dono): a sugestão usa o peso pela conversão; nas outras fazendas, null (segue a última pesagem)
+  const pesoPelaConversao = (l, r) => { const ca = conversaoDoLote(l, ctx.state.ref); return ca ? pesoHoje(l, r, hojeISO(), { conversao: ca }).kg : null; };
   // sugestão do dia: % do peso vivo do tanque pela faixa de peso (tabela em config.js; faixas sem fonte são provisórias)
   let resumoLotes = null;
   async function mostrarSugestao() {
     const box = f.querySelector('#sug-racao');
     if (!box) return;
     if (!resumoLotes && navigator.onLine) resumoLotes = Object.fromEntries(((await ctx.api.resumoLotes().catch(() => [])) || []).map((r) => [r.lote_id, r]));
-    const sug = sugestaoRacao(lotes.filter((l) => l.tanque_id === selTanque.value), resumoLotes || {}, TAXA_RACAO);
+    const sug = sugestaoRacao(lotes.filter((l) => l.tanque_id === selTanque.value), resumoLotes || {}, TAXA_RACAO, pesoPelaConversao);
     if (!sug) { box.hidden = true; return; }
     const kgSug = sug.kg < 10 ? Math.round(sug.kg * 10) / 10 : Math.round(sug.kg);
     const bio = sug.biomassaKg >= 1000 ? `${fmtNum(sug.biomassaKg / 1000, 1)} t` : `${fmtNum(sug.biomassaKg, 0)} kg`;
     box.hidden = false;
     box.innerHTML = `<button type="button" class="chip" id="b-sug">Sugestão: ${kgTxt(kgSug)} kg (${esc(sacosTxt(sacosDeKg(kgSug, kgSaco)))})</button>
-      <small>${fmtNum(sug.pct, 1)}% do peso vivo${ctx.podeGerir() ? ` (${bio} de peixe)` : ''}${sug.provisoria ? ' · taxa provisória, confirme com o técnico' : ''}</small>`;
+      <small>${fmtNum(sug.pct, 1)}% do peso vivo${ctx.podeGerir() ? ` (${bio} de peixe)` : ''}${sug.pelaConversao ? ' · peso pela conversão' : ''}${sug.provisoria ? ' · taxa provisória, confirme com o técnico' : ''}</small>`;
     box.querySelector('#b-sug').onclick = () => { const q = f.querySelector('#racao-kg'); q.value = kgTxt(kgSug); q.dispatchEvent(new Event('input')); q.focus(); };
   }
   // "pela tabela": frase acima dos botões (peso médio → ração e tratos da tabela), etiqueta no botão da ração indicada
@@ -606,11 +609,12 @@ export async function renderLancar(ctx, el, params = {}) {
     diz.hidden = true; pelaTabela = null;
     if (!resumoLotes) resumoLotes = navigator.onLine ? Object.fromEntries(((await ctx.api.resumoLotes().catch(() => [])) || []).map((r) => [r.lote_id, r]))
       : Object.fromEntries(((await ctx.api.resumoGuardado().catch(() => [])) || []).map((r) => [r.lote_id, r]));
-    let peixes = 0, kg = 0;
+    let peixes = 0, kg = 0, pelaConv = false;
     for (const l of lotes.filter((x) => x.tanque_id === selTanque.value)) {
       const r = resumoLotes[l.id], qi = Number(l.quantidade_inicial) || 0, v = vivosDoLote(l, r);
-      const pm = pesoHoje(l, r, hojeISO()).kg;
-      if (pm > 0 && v > 0) { peixes += v; kg += v * pm; }
+      const ph = pesoHoje(l, r, hojeISO(), { conversao: conversaoDoLote(l, ctx.state.ref) }); // na São Carlos (dono), peso pela conversão
+      const pm = ph.kg;
+      if (pm > 0 && v > 0) { peixes += v; kg += v * pm; if (ph.pelaConversao) pelaConv = true; }
     }
     const t = peixes > 0 ? racaoCertaAgora(kg / peixes) : null;
     const certa = t && racaoDaTabela(t.racao, racoesLanc);
@@ -620,7 +624,7 @@ export async function renderLancar(ctx, el, params = {}) {
       const pm = kg / peixes, porTrato = (kg * t.pct) / 100 / t.tratos;
       const kgT = porTrato < 10 ? Math.round(porTrato * 10) / 10 : Math.round(porTrato);
       pelaTabela = { id: b ? certa.id : null, nome: b ? certa.nome : t.racao, txtPeso: pesoMedioTxt(pm), racao: t.racao };
-      diz.innerHTML = `Peixe médio de <b>${esc(pesoMedioTxt(pm))}</b>: a tabela pede <b>${esc(t.racao)}</b>, ${t.tratos} tratos de ${esc(kgTxt(kgT))} kg.`
+      diz.innerHTML = `Peixe médio de <b>${esc(pesoMedioTxt(pm))}</b>${pelaConv ? ' (pela conversão)' : ''}: a tabela pede <b>${esc(t.racao)}</b>, ${t.tratos} tratos de ${esc(kgTxt(kgT))} kg.`
         + (b ? '' : ' <span>A fazenda não tem essa ração cadastrada.</span>');
       diz.hidden = false;
     }

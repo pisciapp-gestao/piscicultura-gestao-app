@@ -57,6 +57,10 @@ def rodar(pw, papel, liberada):
     ctx.route('**/*', rota)
     s = {'access_token': 'x', 'refresh_token': 'y', 'token_type': 'bearer', 'expires_in': 2592000, 'expires_at': int(time.time()) + 2592000, 'user': {'id': U, 'aud': 'authenticated'}}
     pg.add_init_script(f"if (!localStorage.getItem('sb-ppvliseblxpsepmeknnl-auth-token')) localStorage.setItem('sb-ppvliseblxpsepmeknnl-auth-token', {json.dumps(json.dumps(s))});")
+    def sugestao():
+        pg.goto(BASE + '#/mais'); pg.wait_for_timeout(200); pg.goto(BASE + f'#/lancar?tipo=racao&tanque={T}')
+        pg.wait_for_selector('#sug-racao:not([hidden])', timeout=15000); pg.wait_for_timeout(400)
+        return pg.inner_text('#sug-racao')
     falta = lambda: pg.locator('.ra-falta').first.inner_text() if pg.locator('.ra-falta').count() else ''
     def tanque():
         pg.goto(BASE + '#/mais'); pg.wait_for_timeout(200); pg.goto(BASE + f'#/t/{T}'); pg.wait_for_selector('.td-prev', timeout=15000); pg.wait_for_timeout(500)
@@ -95,6 +99,8 @@ def rodar(pw, papel, liberada):
         checa('1,1 kg' in falta() and '1.027' in falta(), f'quadro da ração: o mesmo peso de hoje e 1.027 sacos: {falta()!r}')
         pg.goto(BASE + f'#/relatorio/{L}'); pg.wait_for_timeout(2500); rel = pg.inner_text('#view')
         checa('1,08' in rel and 'pela conversão 1,9' in rel.lower(), 'relatório do lote: peso de hoje pela conversão')
+        sg = sugestao()  # 9.500 vivos × 1,077 kg × 1,9% = 194 kg (pela tabela seria 9.500 × 0,8 × 2,2% = 167)
+        checa('194 kg' in sg and 'peso pela conversão' in sg.lower(), f'sugestão de ração do dia pelo peso da conversão: {sg!r}')
         st['desde'] = 0
     else:
         quem = f'{papel}/{"São Carlos" if liberada else "outra fazenda"}'
@@ -106,6 +112,8 @@ def rodar(pw, papel, liberada):
         checa(pg.locator('#f-conv').count() == 0 and 'Conversão alimentar' not in pg.inner_text('#view'), f'{quem}: Fazenda sem o cartão "Conversão alimentar"')
         st['desde'] = 5000; tanque(); heroi = pg.locator('.td-hero > div').first.inner_text()
         checa('pela conversão' not in heroi.lower() and 'pela ração' in heroi.lower(), f'{quem}: peso de hoje pela tabela, sem conversão: {heroi!r}')
+        sg = sugestao()
+        checa('167 kg' in sg and 'conversão' not in sg.lower(), f'{quem}: sugestão de ração pela última pesagem: {sg!r}')
         st['desde'] = 0
         tanque()
     checa(not pg.evaluate('document.documentElement.scrollWidth > innerWidth'), f'{papel}: tela do tanque sem rolar para o lado')

@@ -472,12 +472,15 @@ export const mediaDe = (lista, k) => { const v = lista.map((x) => x && x[k]).fil
 
 // Sugestão de ração do dia de um tanque: biomassa (vivos × peso médio) × taxa da faixa de peso.
 // lotes: os lotes ativos do tanque; resumo: {lote_id: linha}; tabela: TAXA_RACAO. Retorna null sem dados.
-export function sugestaoRacao(lotes, resumo, tabela) {
-  let kg = 0, bio = 0, provisoria = false, taxas = new Set();
+// pesoDe(lote, r): opcional; devolve o peso de hoje quando há outra base (São Carlos: peso pela conversão).
+export function sugestaoRacao(lotes, resumo, tabela, pesoDe = null) {
+  let kg = 0, bio = 0, provisoria = false, taxas = new Set(), pelaConversao = false;
   for (const l of lotes) {
     const r = resumo[l.id];
     const qi = Number(l.quantidade_inicial) || 0;
-    const pm = r && r.ultimo_peso_medio_kg != null ? Number(r.ultimo_peso_medio_kg) : qi > 0 ? Number(l.peso_inicial_kg) / qi : null;
+    const pOutro = pesoDe ? pesoDe(l, r) : null;
+    if (pOutro > 0) pelaConversao = true;
+    const pm = pOutro > 0 ? pOutro : r && r.ultimo_peso_medio_kg != null ? Number(r.ultimo_peso_medio_kg) : qi > 0 ? Number(l.peso_inicial_kg) / qi : null;
     if (!(pm > 0)) continue;
     const vivos = vivosDoLote(l, r);
     const faixa = tabela.find((f) => pm <= f.ateKg) || tabela[tabela.length - 1];
@@ -486,7 +489,7 @@ export function sugestaoRacao(lotes, resumo, tabela) {
     if (faixa.provisoria) provisoria = true;
   }
   if (!(kg > 0)) return null;
-  return { kg, biomassaKg: bio, pct: taxas.size === 1 ? [...taxas][0] : (kg / bio) * 100, provisoria };
+  return { kg, biomassaKg: bio, pct: taxas.size === 1 ? [...taxas][0] : (kg / bio) * 100, provisoria, pelaConversao };
 }
 
 // Ração de cada lote: berçário e alevinagem usam ração de alevino; recria e engorda, a de engorda (igual ao sql/18).
