@@ -5,6 +5,7 @@ import { num, fmtNum, fmtInt } from '../util.js';
 import { PESO_SACO_PADRAO_KG, TERMOS_VERSAO, AMBIENTE_NOME } from '../config.js';
 import { reduzirLogo } from '../util.js';
 import { catalogoAtalhos, atalhosEscolhidos, salvarAtalhos, pintarAtalhos } from '../lateral.js';
+import { podeInstalar, abrirInstalar } from '../instalar.js';
 
 export function renderMais(ctx, el) {
   const { state } = ctx;
@@ -112,11 +113,13 @@ export function renderMais(ctx, el) {
     ${state.admin ? `<p class="mudo nota" style="text-align:center">Banco em uso: ${esc(AMBIENTE_NOME)}</p>` : ''}
     <details class="card">
       <summary>Como instalar no celular</summary>
+      ${podeInstalar() ? '<p><button class="btn" id="b-instalar" type="button">Instalar agora</button></p>' : ''}
       <p><b>Android (Chrome):</b> menu (três pontos) → “Instalar app” ou “Adicionar à tela inicial”.</p>
       <p><b>iPhone (Safari):</b> botão Compartilhar → “Adicionar à Tela de Início”.</p>
       <p class="mudo">Instalar é importante: no iPhone, lançamentos guardados sem internet podem ser apagados pelo sistema se o app não estiver instalado.</p>
     </details>`;
 
+  el.querySelector('#b-instalar')?.addEventListener('click', () => abrirInstalar(true));
   pintarCfgAtalhos();
   async function pintarCfgAtalhos() {
     const ul = el.querySelector('#lista-atalhos');
