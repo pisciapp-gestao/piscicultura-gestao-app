@@ -35,6 +35,7 @@ import { registrarRota, linhaVoltar, ehAbaPrincipal } from './voltar.js';
 import { olhoNasSenhas } from './senha.js';
 import { iniciarMaiuscula } from './maiuscula.js';
 import { iniciarRegistroErros } from './erros.js';
+import { oferecerInstalar } from './instalar.js';
 
 const root = document.getElementById('root');
 splashDoDia();
@@ -366,6 +367,7 @@ async function abrirApp(user) {
   else atualizarRef().then((ok) => { if (ok && rotaAtual === '') rotear(); });
   rotear();
   sincronizarAgora();
+  setTimeout(oferecerInstalar, 8000); // pop-up "Coloque o PisciApp na tela" (só quem ainda não instalou)
 }
 
 // Sem sessão válida e sem internet: abre com o perfil guardado, só para lançar offline.
