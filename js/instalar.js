@@ -36,8 +36,8 @@ function passos(ios) {
     return `<ol><li>Toque em ${SVG_COMP} <b>Compartilhar</b> ${chromeIOS ? '(no alto, ao lado do endereço)' : '(embaixo, no meio da tela)'}.</li><li>Role e toque em ${SVG_ADD} <b>Adicionar à Tela de Início</b>.</li><li>Toque em <b>Adicionar</b>. Pronto: o ícone aparece na tela.</li></ol>
       <p>No iPhone isso também protege o que você lançar sem internet.</p>`;
   }
-  if (celular()) return `<ol><li>Toque nos <b>3 pontinhos ⋮</b> no alto do navegador.</li><li>Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</li><li>Confirme. Pronto: o ícone aparece na tela.</li></ol>`;
-  return `<ol><li>Na barra de endereço, clique no ícone de <b>instalar</b> (à direita),</li><li>ou no menu <b>⋮</b> › <b>Instalar PisciApp</b>.</li><li>Confirme. O PisciApp abre numa janela própria.</li></ol>`;
+  if (celular()) return `<p>Faça assim pelo menu do navegador:</p><ol><li>Toque nos <b>3 pontinhos ⋮</b> no alto do navegador.</li><li>Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</li><li>Confirme. Pronto: o ícone aparece na tela.</li></ol>`;
+  return `<p>Faça assim pelo navegador:</p><ol><li>Na barra de endereço, clique no ícone de <b>instalar</b> (à direita),</li><li>ou no menu <b>⋮</b> › <b>Instalar PisciApp</b>.</li><li>Confirme. O PisciApp abre numa janela própria.</li></ol>`;
 }
 
 export function abrirInstalar(manual = false) {
@@ -60,7 +60,7 @@ export function abrirInstalar(manual = false) {
   };
   const tecla = (e) => {
     if (!d.isConnected) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecha(pode ? 3 : 14); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecha(3); return; }
     if (e.key === 'Tab') {   // foco fica dentro do pop-up
       const bs = [...d.querySelectorAll('button')]; const i = bs.indexOf(document.activeElement);
       e.preventDefault(); bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
@@ -75,7 +75,7 @@ export function abrirInstalar(manual = false) {
     } catch { fecha(3); }
   });
   d.querySelector('.dp')?.addEventListener('click', () => fecha(3));
-  d.addEventListener('click', (e) => { if (e.target === d) fecha(pode ? 3 : 14); });
+  d.addEventListener('click', (e) => { if (e.target === d) fecha(3); });
   addEventListener('keydown', tecla, true);
   document.body.appendChild(d);
   d.querySelector('.at').focus();
