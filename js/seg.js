@@ -7,7 +7,17 @@ function colocar(b, alvo) {
 }
 // de: índice do botão que estava ativo antes de a tela ser redesenhada (data-de no .seg). Assim o balão
 // nasce no lugar antigo e desliza até o novo, mesmo quando a troca de aba refaz o seletor inteiro.
+// leitor de tela: seletor com role="tablist" ganha role="tab" e aria-selected nos botões (só muda o que mudou: o observador vê atributos)
+function marcarAbas(seg) {
+  if (seg.getAttribute('role') !== 'tablist') return;
+  seg.querySelectorAll(':scope > button').forEach((x) => {
+    if (x.getAttribute('role') !== 'tab') x.setAttribute('role', 'tab');
+    const sel = x.classList.contains('on') ? 'true' : 'false';
+    if (x.getAttribute('aria-selected') !== sel) x.setAttribute('aria-selected', sel);
+  });
+}
 function ajustar(seg, animar, de) {
+  marcarAbas(seg);
   let b = seg.querySelector(':scope > .seg-bolha');
   if (!b) { b = document.createElement('i'); b.className = 'seg-bolha'; b.setAttribute('aria-hidden', 'true'); seg.prepend(b); }
   const on = seg.querySelector(':scope > button.on');

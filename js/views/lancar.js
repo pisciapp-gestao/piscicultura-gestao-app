@@ -215,7 +215,7 @@ export async function renderLancar(ctx, el, params = {}) {
         <h2 class="passo-t"><i>2</i> Qual ração?</h2>
         <p class="rc-diz" id="rc-diz" hidden></p>
         <div class="rc-tiles" role="radiogroup" aria-label="Qual ração foi dada">${racoesLanc.map(tileRacao).join('')}</div>
-        <p class="erro" id="rc-erro" hidden>Escolha qual ração foi dada.</p>
+        <p class="erro" role="alert" id="rc-erro" hidden>Escolha qual ração foi dada.</p>
         <p class="aviso rc-outra" id="rc-outra" role="status" hidden></p>
       </section>` : ''}
       <section class="passo tipo-${tipo}">
@@ -880,7 +880,7 @@ export async function renderLancar(ctx, el, params = {}) {
         uuid_local: id, tabela: TIPOS[tipo].tabela, payload,
         registrado_por: state.perfil.id, criado_em: criadoEm, status: 'pendente', erro: null, tentativas: 0,
       });
-      await db.kvSet('ultimoTanque', selTanque.value);
+      db.kvSet('ultimoTanque', selTanque.value).catch(() => {}); // opcional: se falhar, o lançamento já está guardado (não pode parecer que não salvou)
       if (payload.lote_id && (tipo === 'mortalidade' || tipo === 'despesca')) salvosAqui.push({ uuid: id, lote_id: payload.lote_id, q: Number(payload.quantidade) || 0, quando: Date.now() });
     } catch (e) {
       btn.disabled = false;
@@ -899,7 +899,7 @@ export async function renderLancar(ctx, el, params = {}) {
     }
     rascunhoSalvo = true; clearTimeout(timerRascunho); await rascunho.apagar(state.perfil.id, tipo);
     await ctx.atualizarPendentes();
-    ctx.sincronizarAgora(); // em segundo plano; não trava a tela
+    Promise.resolve(ctx.sincronizarAgora()).catch(() => {}); // em segundo plano; não trava a tela
     const nomeTanque = (tanques.find((t) => t.id === selTanque.value) || {}).nome || '';
     const resumo = resumoDe(payload);
     ctx.toast(navigator.onLine ? 'Salvo. Enviando…' : 'Salvo no celular. Será enviado quando houver internet.', 'ok');

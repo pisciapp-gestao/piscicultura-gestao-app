@@ -2,6 +2,7 @@
 import { esc, fmtData, fmtNum, plural, pesoMedioTxt } from '../util.js';
 import { confirmar } from '../dialogo.js';
 import * as db from '../db.js';
+import { esperarEnvio } from '../sync.js';
 import { PESO_SACO_PADRAO_KG } from '../config.js';
 
 export const ROTULO = { racao_consumo: 'Ração', biometrias: 'Biometria', mortalidade: 'Mortalidade', despescas: 'Despesca', manejos: 'Probiótico', qualidade_agua: 'Água' };
@@ -47,13 +48,16 @@ export async function renderPendencias(ctx, el) {
   const enviar = el.querySelector('#b-enviar');
   if (enviar) enviar.addEventListener('click', async () => {
     enviar.disabled = true; enviar.textContent = 'Enviando…';
-    const r = await ctx.sincronizarAgora(true);
+    let r = null;
+    try { r = await ctx.sincronizarAgora(true); } catch { r = null; }
     if (r && r.semRede) ctx.toast('Sem conexão com o servidor', 'erro');
+    else if (r && r.erroAparelho) ctx.toast('Não foi possível ler os lançamentos guardados no aparelho', 'erro');
     renderPendencias(ctx, el);
   });
   el.querySelectorAll('[data-descartar]').forEach((b) =>
     b.addEventListener('click', async () => {
       if (!(await confirmar({ titulo: 'Descartar este lançamento?', texto: 'Ele não será enviado e não poderá ser recuperado.', ok: 'Descartar', perigo: true }))) return;
+      await esperarEnvio();   // se estava sendo enviado agora, espera terminar (senão o envio podia gravar o item de volta)
       await db.filaRemove(b.dataset.descartar);
       await ctx.atualizarPendentes();
       renderPendencias(ctx, el);

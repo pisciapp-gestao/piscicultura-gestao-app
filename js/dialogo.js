@@ -1,6 +1,8 @@
 // Janela de confirmação do próprio app (no lugar do confirm() do navegador).
 // Uso: if (!(await confirmar({ titulo, texto, ok, cancelar, perigo }))) return;
 import { esc } from './util.js';
+let _n = 0;
+const nomear = (fundo) => { const h = fundo.querySelector('h3'); if (h) { h.id = 'dlg-t' + (++_n); fundo.setAttribute('aria-labelledby', h.id); } };
 
 // linhas: [[rótulo, valor]] mostradas como um resumo ("Confira antes de salvar")
 export function confirmar({ titulo, texto = '', ok = 'Confirmar', cancelar = 'Voltar', perigo = false, digitar = '', linhas = null }) {
@@ -21,6 +23,7 @@ export function confirmar({ titulo, texto = '', ok = 'Confirmar', cancelar = 'Vo
           <button type="button" class="btn" data-cancelar>${esc(cancelar)}</button>
         </div>
       </div>`;
+    nomear(fundo);
     const anterior = document.activeElement;
     const fechar = (valor) => {
       document.removeEventListener('keydown', tecla);
@@ -65,17 +68,20 @@ export function formulario({ titulo, texto = '', campos, ok = 'Salvar', cancelar
         <h3>${esc(titulo)}</h3>
         ${texto ? `<p>${esc(texto)}</p>` : ''}
         ${campos.map(campo).join('')}
-        <p class="erro" data-erro hidden></p>
+        <p class="erro" role="alert" data-erro hidden></p>
         <div class="dialogo-acoes">
           <button type="submit" class="btn primario">${esc(ok)}</button>
           <button type="button" class="btn" data-cancelar>${esc(cancelar)}</button>
         </div>
       </form>`;
     const form = fundo.querySelector('form'), erro = fundo.querySelector('[data-erro]');
+    nomear(fundo);
+    const anterior = document.activeElement;
     const fechar = (valor) => {
       document.removeEventListener('keydown', tecla);
       fundo.classList.add('sai');
       setTimeout(() => fundo.remove(), 180);
+      if (anterior && anterior.isConnected && anterior.focus) try { anterior.focus({ preventScroll: true }); } catch { /* ignore */ }
       resolve(valor);
     };
     const tecla = (e) => { if (e.key === 'Escape') fechar(null); };
@@ -122,16 +128,19 @@ export function pedirTexto({ titulo, texto = '', rotulo = '', placeholder = '', 
         ${texto ? `<p>${esc(texto)}</p>` : ''}
         <label class="dialogo-campo">${esc(rotulo)}
           <input type="text" maxlength="${maxlength}" placeholder="${esc(placeholder)}" value="${esc(valor)}" autocomplete="off" enterkeyhint="done"></label>
-        <p class="erro" hidden></p>
+        <p class="erro" role="alert" hidden></p>
         <div class="dialogo-acoes">
           <button type="submit" class="btn primario">${esc(ok)}</button>
           <button type="button" class="btn" data-cancelar>${esc(cancelar)}</button>
         </div>
       </form>`;
     const campo = fundo.querySelector('input'), erro = fundo.querySelector('.erro');
+    nomear(fundo);
+    const anterior = document.activeElement;
     const fechar = (v) => {
       document.removeEventListener('keydown', tecla);
       fundo.classList.add('sai'); setTimeout(() => fundo.remove(), 180);
+      if (anterior && anterior.isConnected && anterior.focus) try { anterior.focus({ preventScroll: true }); } catch { /* ignore */ }
       resolve(v);
     };
     const tecla = (e) => { if (e.key === 'Escape') fechar(null); };

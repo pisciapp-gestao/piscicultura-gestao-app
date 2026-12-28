@@ -32,7 +32,7 @@ export async function renderEquipe(ctx, el) {
             ${tanques.length ? tanques.map((t) => `<label class="linha-check"><input type="checkbox" name="tanque" value="${esc(t.id)}"${meus.has(t.id) ? ' checked' : ''}> ${esc(t.nome)}</label>`).join('') : '<p class="mudo">Nenhum tanque cadastrado.</p>'}
           </div>
           <label class="linha-check"><input type="checkbox" name="ativo"${u.ativo ? ' checked' : ''}> Acesso ativo</label>
-          <p class="erro" data-erro hidden></p>
+          <p class="erro" role="alert" data-erro hidden></p>
           <button class="btn primario" type="submit">Salvar</button>
           ${aparelhos ? `<div class="aparelhos"><b>Celular perdido?</b>
             <small class="mudo">${aparelhoTxt(aparelhos[u.id])}. Desconectar tira a conta de todos os aparelhos; a pessoa continua na equipe e entra de novo no celular novo com o e-mail e a senha dela.</small>
@@ -50,7 +50,7 @@ export async function renderEquipe(ctx, el) {
       <label>Papel <select id="conv-papel"><option value="funcionario">Funcionário</option><option value="gerente">Gerente</option></select></label>
       <button class="btn primario" id="b-convite" type="button">Gerar link de convite</button>
       <div id="conv-novo" hidden>
-        <input id="conv-link" type="text" readonly>
+        <input id="conv-link" type="text" readonly aria-label="Link do convite">
         <div class="acoes"><button class="btn" id="b-copiar" type="button">Copiar link</button><a class="btn primario" id="b-whats" target="_blank" rel="noopener">Enviar no WhatsApp</a></div>
       </div>
       <p id="erro-conv" class="erro" hidden></p>
