@@ -76,9 +76,9 @@ function atualizarPill() {
   const n = state.pendentes;
   for (const pill of [document.getElementById('pill'), document.getElementById('pill-lateral')]) {
     if (!pill) continue;
-    if (off) { pill.textContent = n ? `Sem internet · ${plural(n, 'pendente', 'pendentes')}` : 'Sem internet'; pill.className = 'pill off'; }
-    else if (n) { pill.textContent = `${plural(n, 'pendente', 'pendentes')}`; pill.className = 'pill off'; }
-    else { pill.textContent = 'Online'; pill.className = 'pill'; }
+    const texto = off ? (n ? `Sem internet · ${plural(n, 'pendente', 'pendentes')}` : 'Sem internet') : n ? plural(n, 'pendente', 'pendentes') : 'Online';
+    if (pill.textContent !== texto) pill.textContent = texto; // só troca quando muda (o leitor de tela fala uma vez)
+    pill.className = off || n ? 'pill off' : 'pill';
   }
 }
 
@@ -491,7 +491,7 @@ function montarShell() {
       <div class="marca"><span class="logo-sm"></span>
         <div><strong>${fazenda}</strong><small>${sup ? `Suporte · ` : ''}<button class="nome-toque" type="button" data-meu-nome title="Trocar o seu nome" aria-label="Trocar o seu nome"><span class="nome-txt" data-nome-txt>${esc(p.nome)}</span>${icone('lapis', 13)}</button>${sup ? '' : ` · ${papel}`}</small></div></div>
       ${state.admin && !adm ? `<a class="btn-clientes-ic" href="#/clientes" aria-label="Fazendas dos clientes" title="Fazendas dos clientes">${icone('admin', 20)}</a>` : ''}
-      <a id="pill" class="pill" href="#/pendencias"></a>
+      <a id="pill" class="pill" href="#/pendencias" aria-live="polite"></a>
     </header>
     ${faixa ? `<div class="faixa-cel">${faixa}</div>` : ''}
     <aside class="lateral" aria-label="Navegação">

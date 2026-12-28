@@ -144,7 +144,7 @@ export async function renderAdmin(ctx, el, aba = 'fazendas', estado = { filtro: 
       ${at.length ? `<div class="adm-alertas">${at.join('')}</div>` : '<p class="mudo nota">Tudo certo por aqui.</p>'}
       <h2>Clientes</h2>
       <label class="adm-busca">Procurar <input id="adm-busca" type="search" placeholder="Fazenda, dono, e-mail ou CPF/CNPJ" value="${esc(estado.busca)}"></label>
-      <div class="adm-filtros">${FILTROS.map(([k, r]) => `<button type="button" class="chip${estado.filtro === k ? ' on' : ''}" data-filtro="${k}">${r}</button>`).join('')}</div>
+      <div class="adm-filtros">${FILTROS.map(([k, r]) => `<button type="button" class="chip${estado.filtro === k ? ' on' : ''}" aria-pressed="${estado.filtro === k}" data-filtro="${k}">${r}</button>`).join('')}</div>
       <div id="adm-lista">${listaFazendas()}</div>`;
   };
   const listaFazendas = () => {
@@ -296,7 +296,7 @@ export async function renderAdmin(ctx, el, aba = 'fazendas', estado = { filtro: 
   if (busca) busca.addEventListener('input', () => { estado.busca = busca.value; redesenharLista(); });
   el.querySelectorAll('[data-filtro]').forEach((b) => b.addEventListener('click', () => {
     estado.filtro = b.dataset.filtro;
-    el.querySelectorAll('.adm-filtros [data-filtro]').forEach((x) => x.classList.toggle('on', x.dataset.filtro === estado.filtro));
+    el.querySelectorAll('.adm-filtros [data-filtro]').forEach((x) => { const on = x.dataset.filtro === estado.filtro; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
     redesenharLista();
   }));
   function ligarFazendas() {

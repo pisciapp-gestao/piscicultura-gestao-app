@@ -227,8 +227,8 @@ export async function renderLancar(ctx, el, params = {}) {
       ${tipo === 'mortalidade' ? `<section class="passo tipo-mortalidade">
         <h2 class="passo-t"><i>3</i> Causa provável <small class="mudo">(opcional)</small></h2>
         <div class="tiles compactos causas" id="causas">
-          ${CAUSAS_MORTE.map(([r, d]) => `<button type="button" class="tile" data-causa="${esc(r)}"><span>${esc(r)}</span></button>`).join('')}
-          <button type="button" class="tile" data-causa="outros"><span>Outra causa</span></button>
+          ${CAUSAS_MORTE.map(([r, d]) => `<button type="button" class="tile" aria-pressed="false" data-causa="${esc(r)}"><span>${esc(r)}</span></button>`).join('')}
+          <button type="button" class="tile" aria-pressed="false" data-causa="outros"><span>Outra causa</span></button>
         </div>
         <p class="causa-dica" id="causa-dica" hidden></p>
         <label id="causa-outra-wrap" hidden>Qual foi a causa? <input id="causa-outra" maxlength="60" placeholder="Ex.: queda de energia no aerador"></label>
@@ -693,7 +693,7 @@ export async function renderLancar(ctx, el, params = {}) {
   const causaOutra = f.querySelector('#causa-outra');
   f.querySelectorAll('#causas .tile').forEach((b) => b.addEventListener('click', () => {
     causaSel = b.classList.contains('on') ? '' : b.dataset.causa;
-    f.querySelectorAll('#causas .tile').forEach((x) => x.classList.toggle('on', x.dataset.causa === causaSel));
+    f.querySelectorAll('#causas .tile').forEach((x) => { const on = x.dataset.causa === causaSel; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
     f.querySelector('#causa-outra-wrap').hidden = causaSel !== 'outros';
     const dica = f.querySelector('#causa-dica'), par = CAUSAS_MORTE.find(([r]) => r === causaSel);
     dica.textContent = par ? par[1] : ''; dica.hidden = !par; // a explicação aparece só da causa escolhida
