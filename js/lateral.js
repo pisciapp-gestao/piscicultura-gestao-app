@@ -12,11 +12,12 @@ import { ESTOQUE_ATENCAO_DIAS, ESTOQUE_CRITICO_DIAS, ESTOQUE_COBERTURA_DIAS, PES
 // Todos os atalhos possíveis, já filtrados pelo papel de quem está usando: [id, rota marcada, link, ícone, texto]
 export function catalogoAtalhos(state, gerir) {
   const dono = state.perfil.papel === 'dono';
+  const chefe = dono || state.perfil.papel === 'gerente';
   return [
     ['estoque', 'estoque', '#/estoque', 'estoque', 'Estoque de ração'],
-    dono && ['equipe', 'equipe', '#/equipe', 'equipe', 'Equipe'],
+    chefe && ['equipe', 'equipe', '#/equipe', 'equipe', 'Equipe'],
     dono && ['plano', 'plano', '#/plano', 'check', 'Meu plano'],
-    dono && ['historico', 'historico', '#/historico', 'historico', 'Histórico e lixeira'],
+    chefe && ['historico', 'historico', '#/historico', 'historico', dono ? 'Histórico e lixeira' : 'Histórico'],
     ['racao', 'relatorio-racao', '#/relatorio/racao', 'relatorio', 'Ração fornecida'],
     ['probiotico', 'relatorio-probiotico', '#/relatorio/probiotico', 'probi', 'Probiótico aplicado'],
     ['biometria', '', '#/lancar?tipo=biometria', 'lancar', 'Lançar biometria'],
