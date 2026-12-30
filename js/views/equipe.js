@@ -1,9 +1,11 @@
-// Equipe (somente dono): vincular pessoas, definir papel, liberar tanques, desativar acesso.
+// Equipe: o dono cuida de todos (papel, tanques, acesso). O gerente (sql/52) cuida só dos funcionários:
+// convida, libera os tanques dele, desativa e desconecta aparelhos. Não muda papel de ninguém.
 import { esc, fmtData, ROTULO_PAPEL, plural } from '../util.js';
 import { confirmar } from '../dialogo.js';
 
 export async function renderEquipe(ctx, el) {
-  if (ctx.state.perfil.papel !== 'dono') { el.innerHTML = '<div class="card vazio">Somente o dono gerencia a equipe.</div>'; return; }
+  const gerente = ctx.state.perfil.papel === 'gerente';
+  if (ctx.state.perfil.papel !== 'dono' && !gerente) { el.innerHTML = '<div class="card vazio">Somente o dono ou o gerente cuidam da equipe.</div>'; return; }
   el.innerHTML = '<h1>Equipe</h1><p class="carregando">Carregando…</p>';
   const [{ usuarios, vinculos }, tanques, convites, aparelhos] = await Promise.all([ctx.api.equipe(), ctx.api.tanques(), ctx.api.convitesAbertos(),
     ctx.api.aparelhosConectados ? ctx.api.aparelhosConectados().catch(() => null) : null]);
@@ -21,13 +23,13 @@ export async function renderEquipe(ctx, el) {
         <summary>${esc(u.nome)} <span class="tag">${esc(ROTULO_PAPEL[u.papel] || u.papel)}</span>
           ${u.ativo ? '' : '<span class="tag erro">Desativado</span>'}
           ${u.papel !== 'dono' ? `<small class="mudo"> · ${plural(meus.size, 'tanque', 'tanques')}</small>` : ''}</summary>
-        ${eu ? '<p class="mudo">Este é o seu usuário.</p>' : `
+        ${eu ? '<p class="mudo">Este é o seu usuário.</p>' : gerente && u.papel !== 'funcionario' ? '<p class="mudo">Só o dono muda o acesso desta pessoa.</p>' : `
         <form class="form" data-form="${esc(u.id)}" novalidate>
-          <label>Papel
+          ${gerente ? '' : `<label>Papel
             <select name="papel">
               ${['gerente', 'funcionario'].map((p) => `<option value="${p}"${u.papel === p ? ' selected' : ''}>${ROTULO_PAPEL[p]}</option>`).join('')}
               ${u.papel === 'dono' ? '<option value="dono" selected>Dono</option>' : ''}
-            </select></label>
+            </select></label>`}
           <div><b>Tanques liberados</b>${tanques.length > 3 ? ' <button class="link" type="button" data-todos>Marcar todos</button>' : ''}
             ${tanques.length ? tanques.map((t) => `<label class="linha-check"><input type="checkbox" name="tanque" value="${esc(t.id)}"${meus.has(t.id) ? ' checked' : ''}> ${esc(t.nome)}</label>`).join('') : '<p class="mudo">Nenhum tanque cadastrado.</p>'}
           </div>
@@ -47,7 +49,7 @@ export async function renderEquipe(ctx, el) {
       <summary>Convidar pessoa por link</summary>
       <div class="form" id="convite">
       <p class="mudo" style="margin:0">Gere um link e mande pelo WhatsApp. A pessoa cria a conta (ou entra com a que já tem) e fica ligada a esta fazenda. Cada link serve para uma pessoa e vale 7 dias.</p>
-      <label>Papel <select id="conv-papel"><option value="funcionario">Funcionário</option><option value="gerente">Gerente</option></select></label>
+      ${gerente ? '<input type="hidden" id="conv-papel" value="funcionario"><p class="mudo" style="margin:0">O link é para <b>funcionário</b>. Gerente só o dono convida.</p>' : '<label>Papel <select id="conv-papel"><option value="funcionario">Funcionário</option><option value="gerente">Gerente</option></select></label>'}
       <button class="btn primario" id="b-convite" type="button">Gerar link de convite</button>
       <div id="conv-novo" hidden>
         <input id="conv-link" type="text" readonly aria-label="Link do convite">
@@ -116,12 +118,16 @@ export async function renderEquipe(ctx, el) {
       const adicionar = [...depois].filter((t) => !antes.has(t));
       const remover = [...antes].filter((t) => !depois.has(t));
       const campos = {};
-      if (f.querySelector('[name=papel]').value !== u.papel) campos.papel = f.querySelector('[name=papel]').value;
+      const fp = f.querySelector('[name=papel]');
+      if (fp && fp.value !== u.papel) campos.papel = fp.value;
       if (f.querySelector('[name=ativo]').checked !== u.ativo) campos.ativo = f.querySelector('[name=ativo]').checked;
       const btn = f.querySelector('button'); btn.disabled = true;
       try {
-        if (Object.keys(campos).length) await ctx.api.atualizarUsuario(uid, campos);
-        await ctx.api.salvarVinculos(uid, adicionar, remover);
+        if (gerente) await ctx.api.salvarFuncionario(uid, f.querySelector('[name=ativo]').checked, [...depois]);
+        else {
+          if (Object.keys(campos).length) await ctx.api.atualizarUsuario(uid, campos);
+          await ctx.api.salvarVinculos(uid, adicionar, remover);
+        }
         ctx.toast('Equipe atualizada', 'ok');
         renderEquipe(ctx, el);
       } catch (e) { erro.textContent = e.message; erro.hidden = false; btn.disabled = false; }

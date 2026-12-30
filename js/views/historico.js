@@ -62,7 +62,8 @@ function mudancas(h) {
 }
 
 export async function renderHistorico(ctx, el, aba = 'lixeira') {
-  if (ctx.state.perfil.papel !== 'dono') { el.innerHTML = '<div class="card vazio">Somente o dono vê o histórico.</div>'; return; }
+  const dono = ctx.state.perfil.papel === 'dono'; // o gerente só vê (sql/52): não restaura
+  if (!dono && ctx.state.perfil.papel !== 'gerente') { el.innerHTML = '<div class="card vazio">Somente o dono ou o gerente veem o histórico.</div>'; return; }
   el.innerHTML = `<h1>Histórico e lixeira</h1><p class="carregando">Carregando…</p>`;
   if (!navigator.onLine) { el.innerHTML = `<h1>Histórico e lixeira</h1><div class="card vazio">Precisa de internet.</div>`; return; }
   const [lista, nomes, acessos] = await Promise.all([ctx.api.historico(), ctx.api.nomesUsuarios().catch(() => ({})), ctx.api.acessosSuporte().catch(() => [])]);
@@ -91,7 +92,7 @@ export async function renderHistorico(ctx, el, aba = 'lixeira') {
   const itemLixo = (g) => `<li>
       <div class="esq"><b>${esc(descrever(g.principal, nomeTanque, nomePessoa))}</b>
         <small>${g.junto ? `e mais ${plural(g.junto, 'registro apagado', 'registros apagados')} junto · ` : ''}excluído por ${esc(quem(g.quem))} em ${quando(g.quando)}</small></div>
-      ${g.restaurado ? '<span class="tag ok">Restaurado</span>' : `<button class="btn mini" data-restaurar="${esc(g.op)}" type="button">Restaurar</button>`}
+      ${g.restaurado ? '<span class="tag ok">Restaurado</span>' : dono ? `<button class="btn mini" data-restaurar="${esc(g.op)}" type="button">Restaurar</button>` : ''}
     </li>`;
   const itemAlt = (h) => {
     const m = h.acao === 'excluiu' ? ['Acesso removido'] : mudancas(h);
@@ -108,7 +109,7 @@ export async function renderHistorico(ctx, el, aba = 'lixeira') {
       <button type="button" data-aba="alteracoes" class="${aba === 'alteracoes' ? 'on' : ''}">Alterações</button>
     </div>
     ${aba === 'lixeira'
-      ? `<p class="mudo nota">O que foi excluído fica aqui por 180 dias. Restaurar traz de volta tudo o que foi apagado junto.</p>
+      ? `<p class="mudo nota">O que foi excluído fica aqui por 180 dias. ${dono ? 'Restaurar traz de volta tudo o que foi apagado junto.' : 'Para trazer algo de volta, peça ao dono.'}</p>
          <div class="card">${lixeira.length ? `<ul class="lista registros">${lixeira.map(itemLixo).join('')}</ul>` : '<p class="mudo" style="margin:0">Nada foi excluído.</p>'}</div>`
       : `<p class="mudo nota">Correções em lançamentos, compras, lotes e equipe, com como era antes e como ficou.</p>
          <div class="card">${alteracoes.length ? `<ul class="lista registros">${alteracoes.map(itemAlt).join('')}</ul>` : '<p class="mudo" style="margin:0">Nenhuma alteração registrada.</p>'}</div>`}

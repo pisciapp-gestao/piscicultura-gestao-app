@@ -55,6 +55,15 @@ export function criarApi(client) {
     return out;
   }
 
+  // ajustes técnicos da fazenda (sql/52): dono e gerente, conferidos no banco. Sem o sql/52, grava direto (só o dono consegue).
+  async function ajusteTecnico(fazendaId, campo, valor) {
+    const { error } = await client.rpc('salvar_ajuste_tecnico', { p_campo: campo, p_valor: valor });
+    if (!error) return;
+    if (error.code !== 'PGRST202') throw new Error(error.message || 'Não foi possível salvar');
+    const r = await client.from('fazendas').update({ [campo]: valor }).eq('id', fazendaId).select('id');
+    ok(r);
+    if (!r.data || !r.data.length) throw new Error('Falta atualizar o banco (sql/52) para o gerente mudar este ajuste.');
+  }
   return {
     // ----- perfil / referência -----
     async perfil(userId) {
@@ -92,9 +101,7 @@ export function criarApi(client) {
       if (error || !data || !(Number(data.peso_venda_kg) > 0)) return null;
       return Number(data.peso_venda_kg);
     },
-    async salvarPesoVenda(fazendaId, kg) {
-      ok(await client.from('fazendas').update({ peso_venda_kg: kg }).eq('id', fazendaId));
-    },
+    async salvarPesoVenda(fazendaId, kg) { await ajusteTecnico(fazendaId, 'peso_venda_kg', kg); },
     async salvarPesoVendaTanque(tanqueId, kg) {
       ok(await client.from('tanques').update({ peso_venda_kg: kg }).eq('id', tanqueId));
     },
@@ -136,15 +143,12 @@ export function criarApi(client) {
       if (error || !data) return null;
       return { ca: Number(data.conversao_alimentar) > 0 ? Number(data.conversao_alimentar) : null, liberada: data.conversao_liberada === true };
     },
-    async salvarConversao(fazendaId, ca) {
-      ok(await client.from('fazendas').update({ conversao_alimentar: ca }).eq('id', fazendaId));
-    },
+    async salvarConversao(fazendaId, ca) { await ajusteTecnico(fazendaId, 'conversao_alimentar', ca); },
     async salvarConversaoTanque(tanqueId, ca) {
       ok(await client.from('tanques').update({ conversao_alimentar: ca }).eq('id', tanqueId));
     },
-    async salvarKgSaco(fazendaId, kg) {
-      ok(await client.from('fazendas').update({ kg_saco: kg }).eq('id', fazendaId));
-    },
+    ajusteTecnico,
+    async salvarKgSaco(fazendaId, kg) { await ajusteTecnico(fazendaId, 'kg_saco', kg); },
     // logo da fazenda (data URL); null se não há ou se o sql/09 ainda não foi rodado
     async logo() {
       const { data, error } = await client.from('fazendas').select('logo').maybeSingle();
@@ -568,6 +572,11 @@ export function criarApi(client) {
         client.from('usuario_tanques').select('usuario_id,tanque_id'),
       ]);
       return { usuarios: ok(usuarios), vinculos: ok(vinculos) };
+    },
+    // gerente salva o funcionário (sql/52): acesso ativo + tanques, conferido no banco
+    async salvarFuncionario(id, ativo, tanques) {
+      const { error } = await client.rpc('equipe_salvar_funcionario', { p_usuario: id, p_ativo: ativo, p_tanques: tanques });
+      if (error) throw new Error(error.code === 'PGRST202' ? 'Falta atualizar o banco (sql/52) para o gerente cuidar da equipe.' : error.message || 'Não foi possível salvar');
     },
     async atualizarUsuario(id, campos) {
       const d = ok(await client.from('usuarios').update(campos).eq('id', id).select('id'));

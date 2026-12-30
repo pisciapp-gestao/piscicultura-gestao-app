@@ -23,8 +23,8 @@ async function naoLiberada(ctx, el) {
 }
 
 function soDono(ctx, el) {
-  if (ctx.state.perfil.papel === 'dono') return false;
-  el.innerHTML = '<h1>Placas com QR code</h1><div class="card vazio"><p>Só o dono da fazenda cuida das placas com QR code.</p></div>';
+  if (ctx.state.perfil.papel === 'dono' || ctx.state.perfil.papel === 'gerente') return false;
+  el.innerHTML = '<h1>Placas com QR code</h1><div class="card vazio"><p>Só o dono ou o gerente cuidam das placas com QR code.</p></div>';
   return true;
 }
 

@@ -12,6 +12,7 @@ export function renderMais(ctx, el) {
   const p = state.perfil;
   const gerir = ctx.podeGerir();
   const dono = p.papel === 'dono';
+  const chefe = dono || p.papel === 'gerente'; // gerente também: equipe (funcionários), placas, ajustes técnicos e histórico (sql/52)
   // grupos da tela Fazenda (o que antes ficava solto no "Mais")
   const grupos = [
     ['No dia a dia', [
@@ -22,10 +23,10 @@ export function renderMais(ctx, el) {
       gerir && ['#/pedidos', 'historico', 'Pedidos de correção', 'Aprovar ou recusar o que a equipe pediu para corrigir'],
       ['#/pendencias', 'pendentes', 'Pendentes de envio', state.pendentes ? `${state.pendentes} aguardando envio` : 'Nada pendente'],
     ]],
-    ['Visitantes', [dono && ['#/placas', 'qr', 'Placas com QR code', 'Página de cada tanque para escolas e visitantes']]],
-    ['Pessoas', [dono && ['#/equipe', 'equipe', 'Equipe', 'Pessoas, papéis e tanques liberados']]],
+    ['Visitantes', [chefe && ['#/placas', 'qr', 'Placas com QR code', 'Página de cada tanque para escolas e visitantes']]],
+    ['Pessoas', [chefe && ['#/equipe', 'equipe', 'Equipe', dono ? 'Pessoas, papéis e tanques liberados' : 'Funcionários e tanques liberados']]],
     ['Plano', [dono && ['#/plano', 'check', 'Meu plano', 'Pacote de tanques e prazo']]],
-    ['Segurança', [dono && ['#/historico', 'historico', 'Histórico e lixeira', 'Quem alterou ou excluiu, e restaurar']]],
+    ['Segurança', [chefe && ['#/historico', 'historico', dono ? 'Histórico e lixeira' : 'Histórico', dono ? 'Quem alterou ou excluiu, e restaurar' : 'Quem alterou ou excluiu']]],
     ['Sistema', [state.admin && ['#/clientes', 'admin', 'Fazendas dos clientes', 'Acompanhar cada fazenda e entrar como suporte'], state.admin && ['#/admin', 'admin', 'Administração do sistema', 'Cobranças, pacotes e financeiro']]],
   ].map(([t, its]) => [t, its.filter(Boolean)]).filter(([, its]) => its.length);
   const htmlGrupo = ([titulo, its]) => `<h2 class="mais-t">${esc(titulo)}</h2><div class="card"><ul class="lista">${its.map(([href, ic, t, s]) => `
@@ -57,7 +58,7 @@ export function renderMais(ctx, el) {
       </div>
     </details>
 
-    ${p.papel === 'dono' ? `<details class="card form-dobra">
+    ${chefe ? `<details class="card form-dobra">
       <summary><span><b>Peso do saco de ração</b><small>${fmtNum(state.ref.kgSaco || PESO_SACO_PADRAO_KG, 0)} kg por saco</small></span></summary>
       <div class="form">
       <small style="display:block">Usado para converter sacos em kg ao lançar a ração.</small>
@@ -65,7 +66,7 @@ export function renderMais(ctx, el) {
         <span class="com-sufixo"><input id="kgsaco" type="number" inputmode="decimal" step="0.1" min="1" value="${state.ref.kgSaco || PESO_SACO_PADRAO_KG}" required><em>kg</em></span></label>
       <button class="btn primario" type="submit">Salvar</button></form></div></details>` : ''}
 
-    ${p.papel === 'dono' ? `<details class="card form-dobra">
+    ${chefe ? `<details class="card form-dobra">
       <summary><span><b>Peso de venda</b><small>${state.ref.pesoVenda ? `${fmtNum(state.ref.pesoVenda, state.ref.pesoVenda % 1 ? 1 : 0)} kg por peixe` : 'não informado'}</small></span></summary>
       <div class="form">
       <small style="display:block">Com que peso vocês vendem o peixe. O app usa para dizer quanto falta de ração até vender, pela tabela de alimentação. Cada tanque pode ter o seu próprio (na tela do tanque, em "Peso de venda").</small>
