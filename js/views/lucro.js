@@ -1,4 +1,4 @@
-// Lucro por ciclo e despesas gerais (só o dono: valores em R$; precisam de internet).
+// Lucro por ciclo (só o dono: mostra a receita) e despesas gerais (dono e gerente). Precisam de internet.
 import { esc, fmtData, fmtInt, fmtNum, fmtBRL, hojeISO, numDecimal, numMoeda, moedaCampo, ROTULO_TIPO, nomeArquivo, dataArquivo } from '../util.js';
 import { calcularLote, fimDoLote, precoRacaoDoLote, pesoProduzido, ratearDespesas, fecharCiclo, custoAlevinoComTransf } from '../calc.js';
 import { CATEGORIAS_DESPESA } from '../config.js';
@@ -6,7 +6,7 @@ import { confirmar, formulario } from '../dialogo.js';
 import { carregarGerador, carregarFontes, abrirVisualizador } from '../pdf_ui.js';
 import { gerarPdfLucro } from '../pdf_lucro.js';
 
-const semAcesso = (el, t) => { el.innerHTML = `<h1>${t}</h1><div class="card vazio"><p>Esta tela é só para o dono (valores em R$).</p></div>`; };
+const semAcesso = (el, t, quem = 'o dono') => { el.innerHTML = `<h1>${t}</h1><div class="card vazio"><p>Esta tela é só para ${quem} (valores em R$).</p></div>`; };
 const semRede = (el, t) => { el.innerHTML = `<h1>${t}</h1><div class="card vazio"><p>Esta tela precisa de internet.</p></div>`; };
 const faltaSql = (el, t) => { el.innerHTML = `<h1>${t}</h1><div class="card vazio"><p>Este recurso ainda não foi ativado neste sistema (falta rodar o sql/29 no Supabase).</p></div>`; };
 const rotuloCat = (k) => (CATEGORIAS_DESPESA.find(([v]) => v === k) || [k, k])[1];
@@ -103,7 +103,7 @@ export async function renderLucro(ctx, el) {
 
 export async function renderDespesas(ctx, el) {
   const T = 'Despesas gerais';
-  if (!ctx.verDinheiro()) return semAcesso(el, T);
+  if (!ctx.verCustos()) return semAcesso(el, T, 'o dono e o gerente');
   if (!navigator.onLine) return semRede(el, T);
   el.innerHTML = `<h1>${T}</h1><p class="carregando">Carregando…</p>`;
   const lista = await ctx.api.despesasGerais();

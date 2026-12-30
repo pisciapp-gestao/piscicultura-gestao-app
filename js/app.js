@@ -143,7 +143,9 @@ const ctx = {
   api: null,
   podeGerir: () => !!state.perfil && (state.perfil.papel === 'dono' || state.perfil.papel === 'gerente'),
   // valores em R$ (preço da ração, custo, preço do peixe): só o dono (decisão de 10/11/2026)
+  // receita (vendas, preço do peixe, lucro): só o dono. Custos (ração, despesas): dono e gerente (decisão de 30/12/2026)
   verDinheiro: () => !!state.perfil && state.perfil.papel === 'dono',
+  verCustos: () => !!state.perfil && (state.perfil.papel === 'dono' || state.perfil.papel === 'gerente'),
   emSuporte: () => !!(state.perfil && state.perfil.suporte),
   modoAdmin: () => !!(state.admin && state.perfil && !state.perfil.suporte),
   entrarSuporte,
