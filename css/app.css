@@ -19,7 +19,7 @@
   /* linhas */
   --linha: #e5e9e6;
   --linha-2: #eff2f0;      /* divisórias de lista */
-  --controle: #c9d1cc;     /* borda de botões e campos */
+  --controle: #8a968f;     /* borda de botões e campos (3:1 no branco, 28/12/26) */
   /* texto */
   --tinta: #131416;
   --tinta-2: #5a605c;
@@ -45,8 +45,9 @@
 }
 * { box-sizing: border-box; }
 html { overflow-x: clip; -webkit-text-size-adjust: 100%; width: 100%; overscroll-behavior: none; }
-/* comporta-se como app: sem zoom por toque duplo, sem arrastar para o lado, sem seleção de texto na interface */
-body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* comporta-se como app: sem zoom por toque duplo, sem arrastar para o lado, sem seleção de texto na interface.
+   O zoom com dois dedos fica liberado (acessibilidade: ler no sol, letra pequena). */
+body { overflow-x: clip; overscroll-behavior: none; touch-action: pan-y pinch-zoom; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 input, select, textarea { -webkit-user-select: text; user-select: text; touch-action: manipulation; }
 a, button, summary { touch-action: manipulation; }
 .rolagem { touch-action: pan-x pan-y; overscroll-behavior-x: contain; }
@@ -219,6 +220,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 
 .form > *, .duas > * { min-width: 0; }
 input::placeholder { color: var(--mudo-claro); font-weight: 400; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--rio); box-shadow: 0 0 0 3px var(--rio-claro); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--rio); outline-offset: 1px; }
 .duas { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 .linha-check { display: flex; align-items: center; gap: .7rem; font-weight: 400; }
 .linha-check input { width: 22px; min-height: 22px; height: 22px; accent-color: var(--rio); flex: none; }
@@ -1176,6 +1178,7 @@ table.cmp td b { font-weight: 600; }
 .tile .tile-fase { display: block; font-size: .75rem; font-weight: 400; color: var(--tinta-2); margin-top: .1rem; }
 /* Lançar com 5 abas: rolam de lado se não couberem, em vez de cortar o nome */
 .seg[style*="--n:5"], .seg[style*="--n:6"], .seg[style*="--n:7"] { display: flex; gap: 1rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none; } /* só desliza para o lado: no iPhone dava para arrastar as abas para baixo */
+.seg[style*="--n:5"], .seg[style*="--n:6"], .seg[style*="--n:7"] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent); scroll-padding-inline: 2rem; }
 .seg[style*="--n:5"]::-webkit-scrollbar, .seg[style*="--n:6"]::-webkit-scrollbar, .seg[style*="--n:7"]::-webkit-scrollbar { display: none; }
 .seg[style*="--n:5"] > button, .seg[style*="--n:6"] > button, .seg[style*="--n:7"] > button { flex: 1 0 auto; font-size: .86rem; padding-inline: .1rem; }
 /* manejo: na ração ou na água lado a lado; dose e unidade na mesma linha */

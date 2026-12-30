@@ -1,7 +1,8 @@
 testes
 docs
 sql/
-PENDENCIAS.md
-README.md
 tools
 .github
+PENDENCIAS.md
+README.md
+*.md

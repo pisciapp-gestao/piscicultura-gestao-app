@@ -224,7 +224,7 @@ export async function renderLancar(ctx, el, params = {}) {
         <h2 class="passo-t"><i>2</i> Qual ração?</h2>
         <p class="rc-diz" id="rc-diz" hidden></p>
         <div class="rc-tiles" role="radiogroup" aria-label="Qual ração foi dada">${racoesLanc.map(tileRacao).join('')}</div>
-        <p class="erro" id="rc-erro" hidden>Escolha qual ração foi dada.</p>
+        <p class="erro" role="alert" id="rc-erro" hidden>Escolha qual ração foi dada.</p>
         <p class="aviso rc-outra" id="rc-outra" role="status" hidden></p>
       </section>` : ''}
       <section class="passo tipo-${tipo}">
@@ -236,8 +236,8 @@ export async function renderLancar(ctx, el, params = {}) {
       ${tipo === 'mortalidade' ? `<section class="passo tipo-mortalidade">
         <h2 class="passo-t"><i>3</i> Causa provável <small class="mudo">(opcional)</small></h2>
         <div class="tiles compactos causas" id="causas">
-          ${CAUSAS_MORTE.map(([r, d]) => `<button type="button" class="tile" data-causa="${esc(r)}"><span>${esc(r)}</span></button>`).join('')}
-          <button type="button" class="tile" data-causa="outros"><span>Outra causa</span></button>
+          ${CAUSAS_MORTE.map(([r, d]) => `<button type="button" class="tile" aria-pressed="false" data-causa="${esc(r)}"><span>${esc(r)}</span></button>`).join('')}
+          <button type="button" class="tile" aria-pressed="false" data-causa="outros"><span>Outra causa</span></button>
         </div>
         <p class="causa-dica" id="causa-dica" hidden></p>
         <label id="causa-outra-wrap" hidden>Qual foi a causa? <input id="causa-outra" maxlength="60" placeholder="Ex.: queda de energia no aerador"></label>
@@ -703,7 +703,7 @@ export async function renderLancar(ctx, el, params = {}) {
   const causaOutra = f.querySelector('#causa-outra');
   f.querySelectorAll('#causas .tile').forEach((b) => b.addEventListener('click', () => {
     causaSel = b.classList.contains('on') ? '' : b.dataset.causa;
-    f.querySelectorAll('#causas .tile').forEach((x) => x.classList.toggle('on', x.dataset.causa === causaSel));
+    f.querySelectorAll('#causas .tile').forEach((x) => { const on = x.dataset.causa === causaSel; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
     f.querySelector('#causa-outra-wrap').hidden = causaSel !== 'outros';
     const dica = f.querySelector('#causa-dica'), par = CAUSAS_MORTE.find(([r]) => r === causaSel);
     dica.textContent = par ? par[1] : ''; dica.hidden = !par; // a explicação aparece só da causa escolhida
@@ -891,7 +891,7 @@ export async function renderLancar(ctx, el, params = {}) {
         uuid_local: id, tabela: TIPOS[tipo].tabela, payload,
         registrado_por: state.perfil.id, criado_em: criadoEm, status: 'pendente', erro: null, tentativas: 0,
       });
-      await db.kvSet('ultimoTanque', selTanque.value);
+      db.kvSet('ultimoTanque', selTanque.value).catch(() => {}); // opcional: se falhar, o lançamento já está guardado (não pode parecer que não salvou)
       if (payload.lote_id && (tipo === 'mortalidade' || tipo === 'despesca')) salvosAqui.push({ uuid: id, lote_id: payload.lote_id, q: Number(payload.quantidade) || 0, quando: Date.now() });
     } catch (e) {
       btn.disabled = false;
@@ -910,7 +910,7 @@ export async function renderLancar(ctx, el, params = {}) {
     }
     rascunhoSalvo = true; clearTimeout(timerRascunho); await rascunho.apagar(state.perfil.id, tipo);
     await ctx.atualizarPendentes();
-    ctx.sincronizarAgora(); // em segundo plano; não trava a tela
+    Promise.resolve(ctx.sincronizarAgora()).catch(() => {}); // em segundo plano; não trava a tela
     const nomeTanque = (tanques.find((t) => t.id === selTanque.value) || {}).nome || '';
     const resumo = resumoDe(payload);
     ctx.toast(navigator.onLine ? 'Salvo. Enviando…' : 'Salvo no celular. Será enviado quando houver internet.', 'ok');

@@ -96,7 +96,7 @@ export async function renderPlaca(ctx, el, tanqueId) {
   const link = linkPlaca(p.codigo);
   const desc = descreverTanque(ctx, tanqueId);
   let qr = '';
-  try { qr = svgQr(await matrizQr(link), `QR code da placa do ${t.nome}`); } catch (e) { qr = `<p class="erro">${esc(e.message)}</p>`; }
+  try { qr = svgQr(await matrizQr(link), `QR code da placa do ${t.nome}`); } catch (e) { qr = `<p class="erro" role="alert">${esc(e.message)}</p>`; }
   const ops = [
     ['agua', 'mostra_agua', 'Água', 'Situação e medições, com a faixa do tambaqui'],
     ['crescimento', 'mostra_crescimento', 'Crescimento', 'Gráfico das pesagens e ganho de peso por dia'],
