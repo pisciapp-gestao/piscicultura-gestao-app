@@ -240,7 +240,14 @@ with sync_playwright() as pw:
     pg.screenshot(path='placa_dono_1280.png', full_page=True)
     ctx.close()
 
-    for papel in ('gerente', 'funcionario'):
+    # gerente (sql/52, 30/12/26): cuida das placas dos tanques dele
+    ctx, pg, erros, chamadas, st = app('gerente')
+    pg.goto(BASE + '#/mais'); pg.wait_for_selector('nav.abas', timeout=20000); pg.wait_for_timeout(600)
+    tem = pg.locator('a.item[href="#/placas"]').count() >= 1
+    pg.goto(BASE + '#/placas'); pg.wait_for_timeout(1200)
+    checa(tem and 'Só o dono' not in pg.inner_text('#view') and 'Placas com QR code' in pg.inner_text('#view') and not erros, f'gerente: vê a entrada e a tela das placas {erros[:1]}')
+    ctx.close()
+    for papel in ('funcionario',):
         ctx, pg, erros, chamadas, st = app(papel)
         pg.goto(BASE + '#/mais'); pg.wait_for_selector('nav.abas', timeout=20000); pg.wait_for_timeout(600)
         sem = pg.locator('a.item[href="#/placas"]').count() == 0

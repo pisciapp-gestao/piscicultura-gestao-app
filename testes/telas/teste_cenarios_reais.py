@@ -126,7 +126,7 @@ with sync_playwright() as pw:
     checa(len(G['pdf_faz']) > 50 and 'R$' not in G['pdf_faz'], '[1] PDF da fazenda gerado pelo gerente: nenhum valor em R$')
     checa('R$' not in G['csv'] and 'Custo' not in G['csv'], '[2] planilha do lote baixada pelo gerente: sem linha de custo')
     checa('R$' not in G['tela_lote'], '[1] relatório do lote na tela do gerente: nenhum R$')
-    checa('R$' not in G['estoque'] and G['campo'] == 0, '[3] estoque do gerente: sem coluna e sem campo de valor pago')
+    checa(G['campo'] == 1, '[3] estoque do gerente: tem o campo de valor pago (gerente vê custos desde a v171)')
     checa('Agro X' in G['estoque'], '[3] o gerente continua vendo as compras (fornecedor, sacos)')
     checa('R$' not in G['inicio'], 'Início do gerente: sem valor estimado do peixe')
     # [4] convite repassado: entrou outra pessoa e o dono fica sabendo
