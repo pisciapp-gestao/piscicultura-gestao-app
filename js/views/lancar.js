@@ -10,9 +10,9 @@ import { desfazerLancamento, minutosParaDesfazer } from '../desfazer.js';
 import { ordemNatural } from './home.js';
 import { renderTransferir } from './transferir.js';
 import { corRacao } from '../graficos.js';
-import { AGUA_LIMITES, PESO_SACO_PADRAO_KG, CAUSAS_MORTE, TAXA_RACAO } from '../config.js';
+import { AGUA_LIMITES, AGUA_NOVOS, PESO_SACO_PADRAO_KG, CAUSAS_MORTE, TAXA_RACAO } from '../config.js';
 import { conversaoDoLote } from './despesca.js';
-import { sugestaoRacao, vivosDoLote, indicadoresDespesca, avisoPesoMedio, avaliarAgua, amoniaToxica, ehTambaqui, tipoRacaoDoLote, faltaNoEstoque, racaoCertaAgora, racaoDaTabela, pesoHoje } from '../calc.js';
+import { sugestaoRacao, vivosDoLote, indicadoresDespesca, avisoPesoMedio, avaliarAgua, aguaExtrasTxt, amoniaToxica, ehTambaqui, tipoRacaoDoLote, faltaNoEstoque, racaoCertaAgora, racaoDaTabela, pesoHoje } from '../calc.js';
 
 const TIPOS = {
   racao: { rotulo: 'Ração', tabela: 'racao_consumo' },
@@ -76,6 +76,15 @@ function camposDoTipo(tipo, kgSaco, verDinheiro = false) {
         <label>pH<input id="ag-ph" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 6,5"></label>
         <label>Amônia total do kit (mg/L)<input id="ag-am" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,5"></label>
       </div>
+      <details class="agua-mais">
+        <summary>Mais medições <small class="mudo">(dureza, alcalinidade, CO₂, nitrito)</small></summary>
+        <div class="agua-campos">
+          <label>Dureza total (mg/L)<input id="ag-dt" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 40"></label>
+          <label>Alcalinidade total (mg/L)<input id="ag-at" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 30"></label>
+          <label>Gás carbônico CO₂ (mg/L)<input id="ag-co2" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 5"></label>
+          <label>Nitrito NO₂ (mg/L)<input id="ag-no2" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 0,05"></label>
+        </div>
+      </details>
       <div class="calc resultado" id="ag-res" hidden></div>
       <label>Observação <small class="mudo">(opcional)</small>
         <input id="ag-obs" type="text" maxlength="200" autocomplete="off"></label>`;
@@ -488,7 +497,8 @@ export async function renderLancar(ctx, el, params = {}) {
   }
 
   // água: mostra na hora o que está fora da faixa (só para tambaqui, a única espécie com faixa de fonte conhecida)
-  const AG_CAMPOS = [['#ag-od', 'oxigenio_mgl', 'oxigenio', 'Oxigênio'], ['#ag-temp', 'temperatura_c', 'temperatura', 'Temperatura'], ['#ag-ph', 'ph', 'ph', 'pH'], ['#ag-am', 'amonia_total_mgl', 'amonia', 'Amônia total']];
+  const AG_CAMPOS = [['#ag-od', 'oxigenio_mgl', 'oxigenio', 'Oxigênio'], ['#ag-temp', 'temperatura_c', 'temperatura', 'Temperatura'], ['#ag-ph', 'ph', 'ph', 'pH'], ['#ag-am', 'amonia_total_mgl', 'amonia', 'Amônia total'],
+    ['#ag-dt', 'dureza_mgl', 'dureza', 'Dureza total'], ['#ag-at', 'alcalinidade_mgl', 'alcalinidade', 'Alcalinidade total'], ['#ag-co2', 'co2_mgl', 'co2', 'Gás carbônico'], ['#ag-no2', 'nitrito_mgl', 'nitrito', 'Nitrito']];
   const leituraAgua = () => Object.fromEntries(AG_CAMPOS.map(([s, k]) => { const t = f.querySelector(s).value.trim(); return [k, t ? numDecimal(t) : null]; }));
   const temTambaqui = () => lotes.some((l) => l.tanque_id === selTanque.value && ehTambaqui(l.especie));
   if (tipo === 'agua') {
@@ -742,7 +752,7 @@ export async function renderLancar(ctx, el, params = {}) {
   // o lançamento em palavras: "600 kg de ração (24 sacos)", "12 peixes mortos"...
   const resumoDe = (payload) => (tipo === 'racao' ? `${kgTxt(payload.quantidade_kg)} kg de ração${payload.racao_id ? ` ${nomeRacao(payload.racao_id)}` : ''} (${sacosTxt(sacosDeKg(payload.quantidade_kg, kgSaco))})`
     : tipo === 'biometria' ? `${pesoMedioTxt(payload.peso_amostra_kg / payload.quantidade_amostrada)} de peso médio (${fmtInt(payload.quantidade_amostrada)} peixes pesados)`
-    : tipo === 'agua' ? [payload.oxigenio_mgl != null && `O₂ ${fmtNum(payload.oxigenio_mgl, 1)} mg/L`, payload.temperatura_c != null && `${fmtNum(payload.temperatura_c, 1)} °C`, payload.ph != null && `pH ${fmtNum(payload.ph, 1)}`, payload.amonia_total_mgl != null && `amônia total ${fmtNum(payload.amonia_total_mgl, 2)} mg/L`, payload.amonia_mgl != null && `tóxica ${fmtNum(payload.amonia_mgl, payload.amonia_mgl < 0.01 ? 3 : 2)} mg/L`].filter(Boolean).join(' · ')
+    : tipo === 'agua' ? [payload.oxigenio_mgl != null && `O₂ ${fmtNum(payload.oxigenio_mgl, 1)} mg/L`, payload.temperatura_c != null && `${fmtNum(payload.temperatura_c, 1)} °C`, payload.ph != null && `pH ${fmtNum(payload.ph, 1)}`, payload.amonia_total_mgl != null && `amônia total ${fmtNum(payload.amonia_total_mgl, 2)} mg/L`, payload.amonia_mgl != null && `tóxica ${fmtNum(payload.amonia_mgl, payload.amonia_mgl < 0.01 ? 3 : 2)} mg/L`, ...aguaExtrasTxt(payload)].filter(Boolean).join(' · ')
     : tipo === 'manejo' ? `${payload.produto}: ${String(payload.dose).replace('.', ',')} ${payload.unidade} ${payload.via === 'agua' ? 'na água' : 'na ração'}`
     : tipo === 'despesca' ? `despesca ${payload.tipo}: ${plural(payload.quantidade, 'peixe', 'peixes')}, ${fmtNum(payload.peso_bruto_kg, 0)} kg bruto`
     : `${plural(payload.quantidade, 'peixe morto', 'peixes mortos')}`);
@@ -825,6 +835,7 @@ export async function renderLancar(ctx, el, params = {}) {
       if (Object.values(m).every((v) => v == null)) return mostrarErro('Preencha pelo menos uma medição.');
       const tox = amoniaToxica(m.amonia_total_mgl, m.ph, m.temperatura_c);
       m.amonia_mgl = tox == null ? null : Math.round(tox * 1000) / 1000; // tóxica calculada; a total do kit vai junto
+      for (const k of AGUA_NOVOS) if (m[k] == null) delete m[k]; // só vai o que foi medido (sql/49)
       if (navigator.onLine && !(await Promise.race([ctx.api.aguaAtiva().catch(() => true), new Promise((r) => setTimeout(() => r(true), 2500))]))) return mostrarErro('A qualidade da água ainda não foi ativada neste sistema (falta rodar o sql/27 no Supabase).');
       const { lote_id: _semLote, ...semLote } = base;
       const agora = new Date();

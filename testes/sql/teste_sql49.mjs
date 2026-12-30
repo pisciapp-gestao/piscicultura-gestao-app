@@ -1,0 +1,47 @@
+// Testa o sql/49: dureza, alcalinidade, CO2 e nitrito; medição só com um deles; faixas; placa QR mostra os novos.
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const DIR = process.env.SQL_DIR || fileURLToPath(new URL('../../sql/', import.meta.url));
+let ok = true; const checa = (c, m) => { console.log((c ? 'OK    ' : 'FALHA ') + m); ok = ok && c; };
+const db = new PGlite();
+await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('teste.uid', true), '')::uuid $$; grant usage on schema auth to anon, authenticated;`);
+await db.exec(`grant usage on schema public to anon, authenticated;
+  alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
+  alter default privileges in schema public grant execute on functions to anon, authenticated;`);
+for (const f of readdirSync(DIR).filter((f) => /^\d\d_.*\.sql$/.test(f) && !f.startsWith('05_')).sort()) await db.exec(readFileSync(DIR + f, 'utf8'));
+await db.exec(readFileSync(DIR + '49_agua_dureza_alcalinidade_co2_nitrito.sql', 'utf8')); // de novo: pode repetir
+const D = '00000000-0000-4000-8000-0000000000a1', W = '00000000-0000-4000-8000-0000000000a3', T = '00000000-0000-4000-8000-0000000000b1';
+await db.exec(`insert into auth.users values ('${D}','d@x'), ('${W}','w@x');`);
+const como = async (uid, sql) => { await db.exec(`set role authenticated; set teste.uid = '${uid}';`); try { return { rows: (await db.query(sql)).rows }; } catch (e) { return { erro: e.message, rows: [] }; } finally { await db.exec('reset role;'); } };
+await como(D, `select criar_fazenda('Fazenda X', 'Dono', '111.444.777-35')`);
+const F = (await db.query(`select fazenda_id f from usuarios where id = '${D}'`)).rows[0].f;
+await db.exec(`insert into usuarios (id, fazenda_id, nome, papel) values ('${W}','${F}','Func','funcionario');
+  insert into tanques (id, fazenda_id, nome) values ('${T}','${F}','T1');
+  insert into usuario_tanques (usuario_id, tanque_id) values ('${W}','${T}') on conflict do nothing;`);
+const uuid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const ins = (n, cols) => como(W, `insert into qualidade_agua (uuid_local, tanque_id, data, registrado_por, ${Object.keys(cols).join(', ')}) values ('${uuid(n)}','${T}','2026-12-18','${W}', ${Object.values(cols).join(', ')})`);
+let r = await ins(1, { dureza_mgl: 40, alcalinidade_mgl: 30, co2_mgl: 6.5, nitrito_mgl: 0.05 });
+checa(!r.erro, 'funcionário grava as quatro medidas novas' + (r.erro ? ': ' + r.erro : ''));
+r = await ins(2, { nitrito_mgl: 0.2 });
+checa(!r.erro, 'medição só com o nitrito é aceita' + (r.erro ? ': ' + r.erro : ''));
+r = await ins(3, { co2_mgl: 150 });
+checa(!!r.erro, 'CO2 150 mg/L é recusado (máx. 100)');
+r = await ins(4, { dureza_mgl: -1 });
+checa(!!r.erro, 'dureza negativa é recusada');
+r = await ins(5, { ph: 7 });
+checa(!r.erro, 'medição antiga (só pH) continua aceita');
+const linha = (await db.query(`select dureza_mgl::float d, alcalinidade_mgl::float a, co2_mgl::float c, nitrito_mgl::float n from qualidade_agua where uuid_local = '${uuid(1)}'`)).rows[0];
+checa(linha.d === 40 && linha.a === 30 && linha.c === 6.5 && linha.n === 0.05, 'guardou 40 / 30 / 6,5 / 0,05');
+// placa QR: liga a placa e lê como visitante
+await db.exec(`alter table fazendas disable trigger user; update fazendas set placas_liberadas = true where id = '${F}'; alter table fazendas enable trigger user;
+  update qualidade_agua set data = (now() at time zone 'America/Boa_Vista')::date;
+  delete from qualidade_agua where uuid_local <> '${uuid(1)}';`);
+const cod = 'abcde12345';
+await db.exec(`insert into placas (fazenda_id, tanque_id, codigo, ligada, mostra_agua) values ('${F}','${T}','${cod}', true, true)`);
+await db.exec('set role anon;');
+const p = (await db.query(`select placa_publica('${cod}') j`)).rows[0].j;
+await db.exec('reset role;');
+checa(p && p.agua && p.agua.dureza_mgl == 40 && p.agua.alcalinidade_mgl == 30 && p.agua.co2_mgl == 6.5 && p.agua.nitrito_mgl == 0.05, 'placa QR mostra dureza, alcalinidade, CO2 e nitrito' + (p ? '' : ' (placa vazia)'));
+console.log('RESULTADO:', ok ? 'TUDO OK' : 'COM FALHAS'); if (!ok) process.exit(1);

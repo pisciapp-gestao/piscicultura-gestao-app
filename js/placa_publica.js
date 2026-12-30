@@ -22,6 +22,10 @@ const POR_QUE = {
   temperatura: 'O peixe não controla a temperatura do próprio corpo: o quanto ele come e cresce depende da água.',
   ph: 'Mostra se a água está ácida ou básica. Fora da faixa, o peixe se estressa.',
   amonia: 'Vem das fezes e da ração que sobra. Em excesso, prejudica as brânquias.',
+  dureza: 'É o cálcio e o magnésio da água. Com pouco, o peixe gasta energia para manter os ossos e as escamas.',
+  alcalinidade: 'Segura o pH estável ao longo do dia. Com pouca alcalinidade, o pH sobe e desce demais.',
+  co2: 'Sai da respiração dos peixes e do fundo do viveiro. Em excesso, dificulta o peixe a respirar.',
+  nitrito: 'Aparece quando a amônia ainda não virou nitrato. Em excesso, atrapalha o sangue a levar oxigênio.',
 };
 
 export function codigoDaUrl(loc = location) {
@@ -85,7 +89,7 @@ export function situacaoAgua(agua, hoje, tambaqui) {
   const fora = tambaqui && !velha ? avaliarAgua(agua) : [];
   const v = (k) => (agua[k] == null ? null : Number(agua[k]));
   const est = (val, f) => (!tambaqui || velha || val == null ? '' : (f.min != null && val < f.min) || (f.max != null && val > f.max) ? 'ruim' : 'ok');
-  const medidos = [['oxigenio_mgl', 'oxigênio'], ['temperatura_c', 'temperatura'], ['ph', 'pH'], ['amonia_mgl', 'amônia']].filter(([k]) => v(k) != null).map(([, n]) => n);
+  const medidos = [['oxigenio_mgl', 'oxigênio'], ['temperatura_c', 'temperatura'], ['ph', 'pH'], ['amonia_mgl', 'amônia'], ['dureza_mgl', 'dureza'], ['alcalinidade_mgl', 'alcalinidade'], ['co2_mgl', 'gás carbônico'], ['nitrito_mgl', 'nitrito']].filter(([k]) => v(k) != null).map(([, n]) => n);
   const lista = medidos.length > 1 ? `${medidos.slice(0, -1).join(', ')} e ${medidos[medidos.length - 1]}` : medidos[0] || '';
   let tag, resumo;
   if (velha) { tag = '<span class="tag"><i></i>Sem medição recente</span>'; resumo = `A última medição tem mais de ${DIAS_MEDICAO_VELHA} dias. A situação de hoje não é mostrada com dado antigo.`; }
@@ -101,6 +105,10 @@ export function situacaoAgua(agua, hoje, tambaqui) {
     v('temperatura_c') != null && indicador('Temperatura', fx(`Faixa para tambaqui: ${AG.temperatura.min} a ${AG.temperatura.max} °C`), `${fmtNum(v('temperatura_c'), 1)} °C`, est(v('temperatura_c'), AG.temperatura), POR_QUE.temperatura),
     v('ph') != null && indicador('pH', fx(`Faixa para tambaqui: ${AG.ph.min} a ${AG.ph.max}`), fmtNum(v('ph'), 1), est(v('ph'), AG.ph), POR_QUE.ph),
     v('amonia_mgl') != null && indicador('Amônia tóxica', fx(`Limite para tambaqui: ${fmtNum(AG.amonia.max, 2)} mg/L`), `${fmtNum(v('amonia_mgl'), 2)} mg/L`, est(v('amonia_mgl'), { max: AG.amonia.max - 1e-9 }), POR_QUE.amonia),
+    v('dureza_mgl') != null && indicador('Dureza total', fx(`Mínimo para tambaqui: ${AG.dureza.min} mg/L`), `${fmtNum(v('dureza_mgl'), 0)} mg/L`, est(v('dureza_mgl'), AG.dureza), POR_QUE.dureza),
+    v('alcalinidade_mgl') != null && indicador('Alcalinidade total', fx(`Mínimo para tambaqui: ${AG.alcalinidade.min} mg/L`), `${fmtNum(v('alcalinidade_mgl'), 0)} mg/L`, est(v('alcalinidade_mgl'), AG.alcalinidade), POR_QUE.alcalinidade),
+    v('co2_mgl') != null && indicador('Gás carbônico (CO₂)', fx(`Máximo para tambaqui: ${AG.co2.max} mg/L`), `${fmtNum(v('co2_mgl'), 1)} mg/L`, est(v('co2_mgl'), { max: AG.co2.max - 1e-9 }), POR_QUE.co2),
+    v('nitrito_mgl') != null && indicador('Nitrito (NO₂)', fx(`Máximo para tambaqui: ${fmtNum(AG.nitrito.max, 1)} mg/L`), `${fmtNum(v('nitrito_mgl'), 2)} mg/L`, est(v('nitrito_mgl'), { max: AG.nitrito.max - 1e-9 }), POR_QUE.nitrito),
   ].filter(Boolean).join('');
   return { tag, resumo, linhas, quando: quando(agua.data, agua.hora, hoje) };
 }
