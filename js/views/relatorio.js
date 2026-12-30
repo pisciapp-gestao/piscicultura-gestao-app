@@ -683,11 +683,11 @@ export async function renderRacaoDia(ctx, el) {
   const kgTxt = (v) => fmtNum(v, v % 1 ? 1 : 0);
   const kg = (v) => (v == null ? '<span class="vazio-cel">–</span>' : kgTxt(v));
 
-  let per = 'hoje'; let outro = hoje; const desmarcados = new Set(); // tanques fora do relatório (vazio = todos)
+  let per = 'hoje'; let de = somaDias(hoje, -6), ate = hoje; const desmarcados = new Set(); // tanques fora do relatório (vazio = todos)
   const intervalo = () => {
     if (per === 'hoje') return [hoje, hoje];
     if (per === 'ontem') return [somaDias(hoje, -1), somaDias(hoje, -1)];
-    if (per === 'dia') return [outro, outro];
+    if (per === 'datas') return [de, ate]; // período escolhido (pedido do Victor, 30/12/2026: igual ao probiótico)
     const n = Number(per); return [somaDias(hoje, -(n - 1)), hoje];
   };
 
@@ -716,7 +716,7 @@ export async function renderRacaoDia(ctx, el) {
     });
     const total = lista.reduce((s, t) => s + t.kg, 0);
     const um = ini === fim;
-    const rotulo = um ? (fim === hoje ? 'Hoje' : fim === somaDias(hoje, -1) ? 'Ontem' : diaSemana(fim)) : `Últimos ${dias.length} dias`;
+    const rotulo = um ? (fim === hoje ? 'Hoje' : fim === somaDias(hoje, -1) ? 'Ontem' : diaSemana(fim)) : per === 'datas' ? `${dias.length} dias` : `Últimos ${dias.length} dias`;
     const periodo = um ? `${diaSemana(fim)}, ${fmtData(fim)}` : `${fmtData(ini).slice(0, 5)} a ${fmtData(fim)}`;
     // mesmo tamanho de período, logo antes (para comparar)
     const antFim = somaDias(ini, -1), antIni = somaDias(ini, -dias.length);
@@ -725,7 +725,7 @@ export async function renderRacaoDia(ctx, el) {
     const anterior = { kg: antKg, rotulo: um ? 'Vs. dia anterior' : `Vs. ${dias.length} dias antes` };
     const individual = lista.length === 1 && todos.length > 1;
     const parcial = lista.length > 1 && lista.length < todos.length;
-    const nomePer = um ? (fim === hoje ? 'Ração de hoje' : fim === somaDias(hoje, -1) ? 'Ração de ontem' : 'Ração do dia') : `Ração dos últimos ${dias.length} dias`;
+    const nomePer = um ? (fim === hoje ? 'Ração de hoje' : fim === somaDias(hoje, -1) ? 'Ração de ontem' : 'Ração do dia') : per === 'datas' ? 'Ração do período' : `Ração dos últimos ${dias.length} dias`;
     const titulo = individual ? lista[0].nome : nomePer;
     const periodoPdf = individual ? `${nomePer} · ${periodo}` : parcial ? `${periodo} · ${lista.length} de ${todos.length} tanques` : periodo;
     return { ini, fim, dias, todos, lista, linhasDia, total, um, rotulo, periodo, colunas: lista.map((t) => t.nome), anterior, individual, parcial, titulo, periodoPdf };
@@ -733,8 +733,11 @@ export async function renderRacaoDia(ctx, el) {
 
   el.innerHTML = `
     <h1>Ração fornecida</h1>
-    <div class="seg no-print" style="--n:4" role="tablist">${[['hoje', 'Hoje'], ['ontem', 'Ontem'], ['7', '7 dias'], ['30', '30 dias']].map(([k, t]) => `<button type="button" data-per="${k}">${t}</button>`).join('')}</div>
-    <label class="outro-dia no-print">Ou escolha um dia<input type="date" id="outro" max="${hoje}" value="${hoje}"></label>
+    <div class="seg no-print" style="--n:5" role="tablist">${[['hoje', 'Hoje'], ['ontem', 'Ontem'], ['7', '7 dias'], ['30', '30 dias'], ['datas', 'Escolher']].map(([k, t]) => `<button type="button" data-per="${k}">${t}</button>`).join('')}</div>
+    <div class="periodo-datas no-print" id="datas" hidden>
+      <label>De<input type="date" id="de" max="${hoje}" value="${de}"></label>
+      <label>Até<input type="date" id="ate" max="${hoje}" value="${ate}"></label>
+    </div>
     <div id="resumo"></div>
     <div id="corpo"></div>
     <div class="msg-acoes no-print" id="acoes-racao">
@@ -755,6 +758,7 @@ export async function renderRacaoDia(ctx, el) {
   }
   function pintar() {
     el.querySelectorAll('[data-per]').forEach((b) => b.classList.toggle('on', b.dataset.per === per));
+    el.querySelector('#datas').hidden = per !== 'datas';
     r = calcular();
     const marcado = (t) => !desmarcados.has(t.id);
     const maxKg = Math.max(1, ...r.todos.map((t) => t.kg || 0));
@@ -798,16 +802,22 @@ export async function renderRacaoDia(ctx, el) {
     }
   }
   el.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { per = b.dataset.per; pintar(); }));
-  el.querySelector('#outro').addEventListener('change', async (e) => {
-    if (!e.target.value) return;
-    outro = e.target.value > hoje ? hoje : e.target.value; per = 'dia';
-    // dia antes dos 60 já carregados (e o dia anterior, para comparar): busca de novo, senão mostrava zero
-    const precisa = somaDias(outro, -1);
+  // período escolhido: arruma as datas (De depois de Até troca) e busca de novo o que for antes dos dias já carregados
+  // (inclui o mesmo tamanho de período logo antes, para a comparação)
+  const ajustarDatas = async () => {
+    de = el.querySelector('#de').value || de; ate = el.querySelector('#ate').value || ate;
+    if (ate > hoje) ate = hoje;
+    if (de > ate) [de, ate] = [ate, de];
+    el.querySelector('#de').value = de; el.querySelector('#ate').value = ate;
+    const n = Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 864e5) + 1;
+    const precisa = somaDias(de, -n);
     if (precisa < desde) {
-      try { linhas = await ctx.api.racaoPeriodo(precisa); desde = precisa; } catch (x) { ctx.toast('Não foi possível buscar esse dia agora', 'erro'); }
+      try { linhas = await ctx.api.racaoPeriodo(precisa); desde = precisa; } catch (x) { ctx.toast('Não foi possível buscar essas datas agora', 'erro'); }
     }
     pintar();
-  });
+  };
+  el.querySelector('#de').addEventListener('change', ajustarDatas);
+  el.querySelector('#ate').addEventListener('change', ajustarDatas);
   const nomeRacao = (ext) => nomeArquivo(['Ração fornecida', fazenda, r.individual ? r.lista[0].nome : r.parcial ? `${r.lista.length} tanques` : '', r.um ? dataArquivo(r.fim) : `${dataArquivo(r.ini)} a ${dataArquivo(r.fim)}`], ext);
   pintar();
 

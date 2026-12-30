@@ -88,7 +88,7 @@ export async function renderProbiotico(ctx, el) {
   el.innerHTML = `
     <h1>Probiótico aplicado</h1>
     <div class="seg no-print" style="--n:4" role="tablist">${[['7', '7 dias'], ['30', '30 dias'], ['90', '90 dias'], ['datas', 'Escolher']].map(([k, t]) => `<button type="button" data-per="${k}">${t}</button>`).join('')}</div>
-    <div class="probi-datas no-print" id="datas" hidden>
+    <div class="periodo-datas no-print" id="datas" hidden>
       <label>De<input type="date" id="de" max="${hoje}" value="${de}"></label>
       <label>Até<input type="date" id="ate" max="${hoje}" value="${ate}"></label>
     </div>
