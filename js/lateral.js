@@ -18,6 +18,7 @@ export function catalogoAtalhos(state, gerir) {
     dono && ['plano', 'plano', '#/plano', 'check', 'Meu plano'],
     dono && ['historico', 'historico', '#/historico', 'historico', 'Histórico e lixeira'],
     ['racao', 'relatorio-racao', '#/relatorio/racao', 'relatorio', 'Ração fornecida'],
+    ['probiotico', 'relatorio-probiotico', '#/relatorio/probiotico', 'probi', 'Probiótico aplicado'],
     ['biometria', '', '#/lancar?tipo=biometria', 'lancar', 'Lançar biometria'],
     ['mortalidade', '', '#/lancar?tipo=mortalidade', 'lancar', 'Lançar mortalidade'],
     ['pendencias', 'pendencias', '#/pendencias', 'pendentes', 'Pendentes de envio'],

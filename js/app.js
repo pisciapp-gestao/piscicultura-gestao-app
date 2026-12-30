@@ -18,6 +18,7 @@ import { renderTanques, renderTanque } from './views/tanques.js';
 import { renderEstoque } from './views/estoque.js';
 import { renderRacoes } from './views/racoes.js';
 import { renderRelatorios, renderRelatorioLote, renderRacaoDia } from './views/relatorio.js';
+import { renderProbiotico } from './views/probiotico.js';
 import { renderEquipe } from './views/equipe.js';
 import { renderPlano } from './views/plano.js';
 import { renderHistorico } from './views/historico.js';
@@ -590,7 +591,7 @@ async function rotear() {
   });
   moverIndicador();
 
-  marcarAtalho(rota === 'relatorio' && partes[0] === 'racao' ? 'relatorio-racao' : rota);
+  marcarAtalho(rota === 'relatorio' && partes[0] === 'racao' ? 'relatorio-racao' : rota === 'relatorio' && partes[0] === 'probiotico' ? 'relatorio-probiotico' : rota);
   registrarRota(location.hash, rota, partes);
   const el = document.createElement('div'); // contêiner novo por rota: renderizações atrasadas não sujam a tela atual
   // ao abrir qualquer tela, os blocos entram em cascata, um logo depois do outro (css: .cascata).
@@ -605,7 +606,7 @@ async function rotear() {
       case 'lancar': await renderLancar(ctx, el, params); break;
       case 'lucro': await renderLucro(ctx, el); break;
       case 'despesas': await renderDespesas(ctx, el); break;
-      case 'relatorio': await (partes[0] === 'racao' ? renderRacaoDia(ctx, el) : partes[0] ? renderRelatorioLote(ctx, el, partes[0]) : renderRelatorios(ctx, el)); break;
+      case 'relatorio': await (partes[0] === 'racao' ? renderRacaoDia(ctx, el) : partes[0] === 'probiotico' ? renderProbiotico(ctx, el) : partes[0] ? renderRelatorioLote(ctx, el, partes[0]) : renderRelatorios(ctx, el)); break;
       case 'tanques': await renderTanques(ctx, el); break;
       case 'tanque': await renderTanque(ctx, el, partes[0], params); break;
       case 'estoque': await renderEstoque(ctx, el); break;
