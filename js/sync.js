@@ -120,6 +120,11 @@ async function enviar(client, userId) {
             const { causa, ...semCausa } = it.payload;
             ({ error, status } = await client.from(it.tabela).insert(semCausa));
           }
+          // banco ainda sem dureza/alcalinidade/CO2/nitrito (sql/49 não rodado): salva o resto, se houver outra medida
+          if (error && it.tabela === 'qualidade_agua' && /dureza_mgl|alcalinidade_mgl|co2_mgl|nitrito_mgl/i.test(error.message || '')) {
+            const { dureza_mgl: _d, alcalinidade_mgl: _a, co2_mgl: _c, nitrito_mgl: _n, ...semNovos } = registro;
+            if (Object.entries(semNovos).some(([k, v]) => ['oxigenio_mgl', 'temperatura_c', 'ph', 'amonia_mgl', 'amonia_total_mgl'].includes(k) && v != null)) ({ error, status } = await client.from(it.tabela).insert(semNovos));
+          }
           // banco ainda sem a coluna "amonia_total_mgl" (sql/47 não rodado): salva sem ela (a tóxica calculada vai)
           if (error && registro.amonia_total_mgl !== undefined && /amonia_total_mgl/i.test(error.message || '')) {
             const { amonia_total_mgl: _t, ...semTotal } = registro;

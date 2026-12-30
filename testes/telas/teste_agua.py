@@ -4,12 +4,15 @@ _ARQ = os.path.abspath(__file__)
 _PRE = open(os.path.join(os.path.dirname(_ARQ), 'teste_despesca.py'), encoding='utf-8').read().split('with sync_playwright() as pw:')[0]
 exec(_PRE)
 
-SEM = {'sim': False, 'sql47': False}
+SEM = {'sim': False, 'sql47': False, 'sql49': False}
 _rota = rota
 def rota(route, req):
     # banco sem o sql/47: a coluna amonia_total_mgl não existe
     if SEM['sql47'] and '/rest/v1/qualidade_agua' in req.url and req.method == 'POST' and 'amonia_total_mgl' in (req.post_data or ''):
         return route.fulfill(status=400, content_type='application/json', body=json.dumps({'code': 'PGRST204', 'message': "Could not find the 'amonia_total_mgl' column of 'qualidade_agua' in the schema cache"}))
+    # banco sem o sql/49: dureza/alcalinidade/CO2/nitrito não existem
+    if SEM['sql49'] and '/rest/v1/qualidade_agua' in req.url and req.method == 'POST' and 'nitrito_mgl' in (req.post_data or ''):
+        return route.fulfill(status=400, content_type='application/json', body=json.dumps({'code': 'PGRST204', 'message': "Could not find the 'nitrito_mgl' column of 'qualidade_agua' in the schema cache"}))
     if '/rest/v1/qualidade_agua' in req.url and req.method == 'GET' and SEM['sim']:
         return route.fulfill(status=404, content_type='application/json', body=json.dumps({'code': '42P01', 'message': 'relation "qualidade_agua" does not exist'}))
     return _rota(route, req)
@@ -25,6 +28,7 @@ def form(pg):
 env = lambda: [x for t, x in est['posts'] if t == 'qualidade_agua']
 HOJE = time.strftime('%Y-%m-%d')
 A1 = {'id': 'a1', 'data': HOJE, 'hora': '07:10', 'tanque_id': T, 'oxigenio_mgl': 3.2, 'temperatura_c': 29, 'ph': 6.5, 'amonia_mgl': 0.1, 'obs': 'nascer do sol', 'registrado_por': U}
+A1N = {**A1, 'dureza_mgl': 40, 'alcalinidade_mgl': 30, 'co2_mgl': 6.5, 'nitrito_mgl': 0.05}
 A0 = {**A1, 'id': 'a0', 'data': '2026-10-20', 'hora': None, 'oxigenio_mgl': 5.5, 'obs': None}
 
 with sync_playwright() as pw:
@@ -83,6 +87,23 @@ with sync_playwright() as pw:
     x = env(); checa(len(x) == 1 and 'amonia_total_mgl' not in x[0] and x[0]['amonia_mgl'] == 0.007, f'sem o sql/47: envia sem a total e com a tóxica: {x}')
     SEM['sql47'] = False; pg.close()
 
+    # dureza, alcalinidade, CO2 e nitrito (sql/49): ficam em "Mais medições", fechado; só vai o que foi medido
+    preparar('dono', [A1]); pg = abrir_em(b, 390); form(pg)
+    checa(pg.locator('details.agua-mais').count() == 1 and not pg.is_visible('#ag-no2'), '"Mais medições" começa fechado')
+    pg.click('details.agua-mais summary'); pg.fill('#ag-dt', '40'); pg.fill('#ag-no2', '0,3'); pg.wait_for_timeout(200)
+    t = pg.inner_text('#ag-res'); checa('Nitrito alto' in t and 'dureza' not in t.lower(), f'mostra na hora o nitrito alto: {t!r}')
+    pg.fill('#ag-co2', '200'); pg.click('#f button[type=submit]'); pg.wait_for_timeout(300)
+    checa('Gás carbônico' in pg.inner_text('#erro'), 'CO2 impossível: recusa'); pg.fill('#ag-co2', '')
+    pg.click('#f button[type=submit]'); pg.wait_for_selector('.sucesso', timeout=10000); pg.wait_for_timeout(1000)
+    x = env(); checa(len(x) == 1 and x[0]['dureza_mgl'] == 40 and x[0]['nitrito_mgl'] == 0.3 and 'alcalinidade_mgl' not in x[0] and 'co2_mgl' not in x[0], f'grava só o que foi medido: {x}')
+    t = pg.inner_text('.sucesso'); checa('Nitrito alto' in t, f'sucesso avisa o nitrito: {t[:120]!r}'); pg.close()
+
+    # banco ainda sem o sql/49: medição com outra medida vai sem os novos; medição de rotina nem manda as colunas novas
+    SEM['sql49'] = True; preparar('dono', [A1]); pg = abrir_em(b, 390); form(pg)
+    pg.fill('#ag-od', '5'); pg.click('details.agua-mais summary'); pg.fill('#ag-no2', '0,05'); pg.click('#f button[type=submit]'); pg.wait_for_selector('.sucesso', timeout=10000); pg.wait_for_timeout(1500)
+    x = env(); checa(len(x) == 1 and x[0]['oxigenio_mgl'] == 5 and 'nitrito_mgl' not in x[0], f'sem o sql/49: envia o oxigênio sem o nitrito: {x}')
+    SEM['sql49'] = False; pg.close()
+
     # água sem medir há mais de 7 dias: aviso na Início com o botão "Medir água"
     D9 = time.strftime('%Y-%m-%d', time.localtime(time.time() - 9 * 86400))
     preparar('dono', [{**A1, 'data': D9, 'oxigenio_mgl': 5.5}]); pg = abrir_em(b, 390)
@@ -90,21 +111,24 @@ with sync_playwright() as pw:
     t = pg.inner_text('.h-alertas'); checa('Água sem medir' in t and 'há 9 dias' in t and pg.locator('.h-alertas a:has-text("Medir água")').count() == 1, f'Início avisa água sem medir: {t[:160]!r}')
     pg.close()
 
-    # Início, relatório e correção
-    preparar('dono', [A0, A1]); pg = abrir_em(b, 390)
+    # Início, relatório e correção (a1 com o kit completo)
+    preparar('dono', [A0, A1N]); pg = abrir_em(b, 390)
     pg.goto(BASE + '#/mais'); pg.wait_for_timeout(300); pg.goto(BASE + '#/'); pg.wait_for_selector('.h-alertas', timeout=15000); pg.wait_for_timeout(500)
     t = pg.inner_text('.h-alertas'); checa('Água fora da faixa' in t and 'oxigênio baixo' in t, f'Início alerta: {t[:120]!r}')
     pg.goto(BASE + f'#/relatorio/{L1}'); pg.wait_for_selector('.seg button[data-aba=agua]', timeout=15000); pg.click('.seg button[data-aba=agua]'); pg.wait_for_timeout(500)
     t = pg.inner_text('#painel'); checa('3,2' in t and 'Oxigênio baixo' in t and 'Embrapa' in t and 'Mortes' in t and pg.locator('#painel svg.grafico').count() == 1, 'aba Água: valores, aviso, fonte, mortes e gráfico')
     pg.screenshot(path='agua_relatorio.png', full_page=True)
-    pg.click('.seg button[data-aba=registros]'); pg.wait_for_timeout(300); pg.click('[data-edit="qualidade_agua:a1"]'); pg.wait_for_selector('.dialogo form')
-    for s in ['od', 'temp', 'ph', 'am']: pg.fill(f'.dialogo [name={s}]', '')
+    pg.click('.seg button[data-aba=registros]'); pg.wait_for_timeout(300)
+    t = pg.inner_text('#painel'); checa('DT 40' in t and 'NO₂ 0,05' in t, 'registros mostram dureza e nitrito')
+    pg.click('[data-edit="qualidade_agua:a1"]'); pg.wait_for_selector('.dialogo form')
+    checa(pg.input_value('.dialogo [name=no2]') == '0,05', 'corrigir: nitrito aparece para editar')
+    for s in ['od', 'temp', 'ph', 'am', 'dt', 'at', 'co2', 'no2']: pg.fill(f'.dialogo [name={s}]', '')
     pg.click('.dialogo button[type=submit]'); pg.wait_for_timeout(200); checa('pelo menos uma' in pg.inner_text('.dialogo [data-erro]'), 'corrigir: exige uma medição')
     pg.fill('.dialogo [name=od]', '99'); pg.click('.dialogo button[type=submit]'); pg.wait_for_timeout(200); checa('Oxigênio' in pg.inner_text('.dialogo [data-erro]'), 'corrigir: barra valor impossível')
     pg.fill('.dialogo [name=od]', '4,5'); pg.click('.dialogo button[type=submit]'); pg.wait_for_timeout(800)
-    p = [x for tb, i, x in est['patches'] if tb == 'qualidade_agua']; checa(p and p[0]['oxigenio_mgl'] == 4.5 and p[0]['ph'] is None, f'corrigir grava: {p}')
+    p = [x for tb, i, x in est['patches'] if tb == 'qualidade_agua']; checa(p and p[0]['oxigenio_mgl'] == 4.5 and p[0]['ph'] is None and p[0].get('nitrito_mgl', 'x') is None, f'corrigir grava (nitrito apagado vai como vazio): {p}')
     with pg.expect_download() as dl: pg.click('#b-csv')
-    dl.value.save_as('agua.csv'); checa('QUALIDADE DA ÁGUA' in open('agua.csv', encoding='utf-8-sig').read(), 'CSV traz as medições'); pg.close()
+    dl.value.save_as('agua.csv'); csv = open('agua.csv', encoding='utf-8-sig').read(); checa('QUALIDADE DA ÁGUA' in csv and 'Nitrito (mg/L)' in csv and 'Dureza total (mg/L)' in csv, 'CSV traz as medições, com as colunas novas'); pg.close()
 
     # outra espécie: mostra sem alerta; texto malicioso não roda; sem internet guarda
     X = '<img src=x onerror="window.__xss=1">'

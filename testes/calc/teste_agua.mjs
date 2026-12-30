@@ -1,6 +1,6 @@
 // Qualidade da água: faixas do tambaqui (Tabela 1, "Criação de tambaqui", Embrapa 2018) e alerta na Início.
 import assert from 'node:assert/strict';
-import { avaliarAgua, alertasManejo, ehTambaqui, amoniaToxica } from '../../js/calc.js';
+import { avaliarAgua, alertasManejo, ehTambaqui, amoniaToxica, aguaExtrasTxt } from '../../js/calc.js';
 
 const niveis = (m) => avaliarAgua(m).map((x) => x.nivel);
 assert.deepEqual(avaliarAgua({ oxigenio_mgl: 5, temperatura_c: 29, ph: 6.5, amonia_mgl: 0.1 }), []);
@@ -51,5 +51,17 @@ assert.deepEqual(sem([{ tanque_id: 't1', data: '2026-11-15', oxigenio_mgl: 5 }, 
 assert.deepEqual(sem([{ tanque_id: 't1', data: '2026-11-15', oxigenio_mgl: 5 }]), [{ tanque: 't2', dias: null }], 'tanque com peixe que nunca mediu em 14 dias: avisa');
 assert.deepEqual(sem([{ tanque_id: 't2', data: '2026-11-01', ph: 7 }, { tanque_id: 't2', data: '2026-11-19', ph: 7 }, { tanque_id: 't1', data: '2026-11-19', ph: 7 }]), [], 'vale a medição mais recente');
 assert.deepEqual(sem([], { biometriaDias: 999, racaoDesvio: 9, morteDiasSeguidos: 99 }), [], 'sem aguaDias (fazenda que não mede): nunca avisa');
+
+// dureza, alcalinidade, CO2 e nitrito (sql/49): só atenção, nunca crítico
+assert.deepEqual(avaliarAgua({ dureza_mgl: 40, alcalinidade_mgl: 30, co2_mgl: 5, nitrito_mgl: 0.05 }), [], 'kit completo dentro da faixa');
+assert.deepEqual(avaliarAgua({ dureza_mgl: 20, alcalinidade_mgl: 20, co2_mgl: 9.9, nitrito_mgl: 0.09 }), [], 'nos limites está dentro');
+assert.deepEqual(niveis({ dureza_mgl: 10 }), ['atencao'], 'dureza 10: atenção');
+assert.deepEqual(niveis({ alcalinidade_mgl: 15 }), ['atencao'], 'alcalinidade 15: atenção');
+assert.deepEqual(niveis({ co2_mgl: 12 }), ['atencao'], 'CO2 12: atenção');
+assert.deepEqual(niveis({ nitrito_mgl: 0.3 }), ['atencao'], 'nitrito 0,3: atenção');
+assert.ok(avaliarAgua({ nitrito_mgl: 0.3 })[0].texto.includes('nitrito alto (0,30 mg/L, máximo 0,1)'), avaliarAgua({ nitrito_mgl: 0.3 })[0].texto);
+assert.deepEqual(aguaExtrasTxt({ dureza_mgl: 40, alcalinidade_mgl: '30', co2_mgl: 6.5, nitrito_mgl: 0.05 }), ['DT 40', 'AT 30', 'CO₂ 6,5', 'NO₂ 0,05']);
+assert.deepEqual(aguaExtrasTxt({ ph: 7 }), [], 'medição antiga: nada a mais');
+assert.deepEqual(alertasManejo({ lotes: [{ id: 'l', tanque_id: 't', especie: 'Tambaqui', ativo: true }], resumo: {}, racaoHoje: {}, mediaSemana: {}, mortes: [], hoje: '2026-12-30', cfg: { biometriaDias: 999, racaoDesvio: 9, morteDiasSeguidos: 99 }, agua: [{ tanque_id: 't', data: '2026-12-30', nitrito_mgl: 0.5 }] }).filter((a) => a.tipo === 'agua'), [], 'nitrito alto não vira alerta vermelho da Início (só aviso na medição)');
 
 console.log('RESULTADO: TUDO OK (água)');

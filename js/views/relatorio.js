@@ -9,7 +9,7 @@ import { confirmar, formulario } from '../dialogo.js';
 import { icone } from '../icons.js';
 import { esc, fmtData, fmtNum, fmtInt, fmtBRL, hojeISO, num, ROTULO_TIPO, faseCss, nomeArquivo, dataArquivo, progresso, fmtPct, numDecimal, numMoeda, moedaCampo, pesoMedioTxt, celulaCsv } from '../util.js';
 import { pizza, COR_FASE, ORDEM_FASE } from '../graficos.js';
-import { calcularNaIdade, fimDoLote, mediaDe, vivosDoLote, indicadoresDespesca, avisoPesoMedio, avaliarAgua, ehTambaqui, pesoHoje } from '../calc.js';
+import { calcularNaIdade, fimDoLote, mediaDe, vivosDoLote, indicadoresDespesca, avisoPesoMedio, avaliarAgua, aguaExtrasTxt, ehTambaqui, pesoHoje } from '../calc.js';
 import { calcularLote, precoMedioKg, precoRacaoDoLote, pontosPeso, pesoMedioKg, evolucaoPeso, racaoPorSemana, matrizRacao, situacaoEstoque, previsaoRacao } from '../calc.js';
 import { metaDe, metasDe, htmlPrevRacao, conversaoDe, conversaoDoLote, PROXIMA_FASE } from './despesca.js';
 
@@ -55,8 +55,8 @@ export function montarCsv(lote, nomeTanque, calc, bios, mort, rac, quem, desp = 
     desp.forEach((d) => L.push([fmtData(d.data), d.tipo === 'total' ? 'Total' : 'Parcial', d.quantidade, csvNum(d.peso_bruto_kg, 3), csvNum(d.peso_liquido_kg, 3), csvNum(d.preco_kg, 2), csvNum(indicadoresDespesca(d).receita, 2), d.comprador || '', quem(d.registrado_por)]));
   }
   if (agua.length) {
-    L.push([], ['QUALIDADE DA ÁGUA'], ['Data', 'Hora', 'Oxigênio (mg/L)', 'Temperatura (°C)', 'pH', 'Amônia tóxica (mg/L)', 'Observação', 'Registrado por']);
-    agua.forEach((a) => L.push([fmtData(a.data), a.hora || '', csvNum(a.oxigenio_mgl, 2), csvNum(a.temperatura_c, 1), csvNum(a.ph, 2), csvNum(a.amonia_mgl, 3), a.obs || '', quem(a.registrado_por)]));
+    L.push([], ['QUALIDADE DA ÁGUA'], ['Data', 'Hora', 'Oxigênio (mg/L)', 'Temperatura (°C)', 'pH', 'Amônia tóxica (mg/L)', 'Dureza total (mg/L)', 'Alcalinidade total (mg/L)', 'CO2 (mg/L)', 'Nitrito (mg/L)', 'Observação', 'Registrado por']);
+    agua.forEach((a) => L.push([fmtData(a.data), a.hora || '', csvNum(a.oxigenio_mgl, 2), csvNum(a.temperatura_c, 1), csvNum(a.ph, 2), csvNum(a.amonia_mgl, 3), csvNum(a.dureza_mgl, 0), csvNum(a.alcalinidade_mgl, 0), csvNum(a.co2_mgl, 1), csvNum(a.nitrito_mgl, 2), a.obs || '', quem(a.registrado_por)]));
   }
   if (man.length) {
     L.push([], ['PROBIÓTICO'], ['Data', 'Produto', 'Dose', 'Unidade', 'Aplicação', 'Observação', 'Registrado por']);
@@ -412,7 +412,7 @@ export async function renderRelatorioLote(ctx, el, id) {
     ${secao('Biometrias', [...bios].reverse().map((b) => registro(b.data, b.registrado_por, `${pesoMedioTxt(pesoMedioKg(b))}<small>${fmtInt(b.quantidade_amostrada)} ${Number(b.quantidade_amostrada) === 1 ? 'peixe' : 'peixes'} · ${fmtNum(b.peso_amostra_kg, 3)} kg</small>`, 'biometrias', b.id, b)), 'Nenhuma biometria registrada.')}
     ${secao('Mortalidade', [...mort].reverse().map((m) => registro(m.data, m.registrado_por, `${fmtInt(m.quantidade)} peixes${m.causa ? `<small class="causa">${esc(m.causa)}</small>` : ''}`, 'mortalidade', m.id, m)), 'Nenhuma mortalidade registrada.')}
     ${gerir && desp.length ? secao('Despescas', [...desp].reverse().map((d) => registro(d.data, d.registrado_por, `${fmtNum(d.peso_bruto_kg, 0)} kg bruto<small>${d.tipo === 'total' ? 'Total' : 'Parcial'} · ${fmtInt(d.quantidade)} peixes</small>`, 'despescas', d.id)), '') : ''}
-    ${agua.length ? secao('Água', [...agua].reverse().map((a) => registro(a.data, a.registrado_por, `${[a.oxigenio_mgl != null && `O₂ ${fmtNum(Number(a.oxigenio_mgl), 1)}`, a.temperatura_c != null && `${fmtNum(Number(a.temperatura_c), 1)} °C`, a.ph != null && `pH ${fmtNum(Number(a.ph), 1)}`, a.amonia_mgl != null && `NH₃ ${fmtNum(Number(a.amonia_mgl), 2)}`].filter(Boolean).join(' · ')}${a.obs ? `<small>${esc(a.obs)}</small>` : ''}`, 'qualidade_agua', a.id, a)), '') : ''}
+    ${agua.length ? secao('Água', [...agua].reverse().map((a) => registro(a.data, a.registrado_por, `${[a.oxigenio_mgl != null && `O₂ ${fmtNum(Number(a.oxigenio_mgl), 1)}`, a.temperatura_c != null && `${fmtNum(Number(a.temperatura_c), 1)} °C`, a.ph != null && `pH ${fmtNum(Number(a.ph), 1)}`, a.amonia_mgl != null && `NH₃ ${fmtNum(Number(a.amonia_mgl), 2)}`, ...aguaExtrasTxt(a)].filter(Boolean).join(' · ')}${a.obs ? `<small>${esc(a.obs)}</small>` : ''}`, 'qualidade_agua', a.id, a)), '') : ''}
     ${man.length ? secao('Probiótico', [...man].reverse().map((m) => registro(m.data, m.registrado_por, `${String(Number(m.dose)).replace('.', ',')} ${esc(m.unidade)}<small>${esc(m.produto)} · ${m.via === 'agua' ? 'na água' : 'na ração'}${m.obs ? ` · ${esc(m.obs)}` : ''}</small>`, 'manejos', m.id, m)), '') : ''}`;
 
   const paineis = { resumo: painelResumo, peso: painelPeso, racao: painelRacao, agua: painelAgua, despesca: painelDespesca, registros: painelRegistros };
@@ -514,14 +514,20 @@ export async function renderRelatorioLote(ctx, el, id) {
     }
     if (tab === 'qualidade_agua') {
       const a = agua.find((x) => x.id === rid); if (!a) return null;
-      const LIM = { od: [0, 25], temp: [0, 50], ph: [0, 14], am: [0, 50] };
+      const LIM = { od: [0, 25], temp: [0, 50], ph: [0, 14], am: [0, 50], dt: [0, 1000], at: [0, 1000], co2: [0, 100], no2: [0, 20] };
       const txt = (v) => (v == null ? '' : String(Number(v)).replace('.', ','));
-      const lista = [['od', 'Oxigênio (mg/L)', a.oxigenio_mgl], ['temp', 'Temperatura (°C)', a.temperatura_c], ['ph', 'pH', a.ph], ['am', 'Amônia tóxica (mg/L)', a.amonia_mgl]];
+      const lista = [['od', 'Oxigênio (mg/L)', a.oxigenio_mgl], ['temp', 'Temperatura (°C)', a.temperatura_c], ['ph', 'pH', a.ph], ['am', 'Amônia tóxica (mg/L)', a.amonia_mgl],
+        ['dt', 'Dureza total (mg/L)', a.dureza_mgl], ['at', 'Alcalinidade total (mg/L)', a.alcalinidade_mgl], ['co2', 'Gás carbônico CO₂ (mg/L)', a.co2_mgl], ['no2', 'Nitrito NO₂ (mg/L)', a.nitrito_mgl]];
       const val = (v, k) => (String(v[k] ?? '').trim() === '' ? null : numDecimal(v[k]));
       return {
         lista: [dataCampo(a.data), ...lista.map(([nome, rotulo, valor]) => ({ nome, rotulo, tipo: 'text', valor: txt(valor), inputmode: 'decimal' })), { nome: 'obs', rotulo: 'Observação (opcional)', tipo: 'text', valor: a.obs || '', maxlength: 200 }],
         validar: (v) => dataOk(v.data) || (lista.every(([k]) => val(v, k) == null) ? 'Preencha pelo menos uma medição.' : null) || (lista.map(([k, r]) => { const x = val(v, k); return x != null && !(Number.isFinite(x) && x >= LIM[k][0] && x <= LIM[k][1]) ? `${r}: confira o valor.` : null; }).find(Boolean) || null),
-        montar: (v) => ({ data: v.data, oxigenio_mgl: val(v, 'od'), temperatura_c: val(v, 'temp'), ph: val(v, 'ph'), amonia_mgl: val(v, 'am'), obs: String(v.obs || '').trim() || null }),
+        montar: (v) => {
+          const r = { data: v.data, oxigenio_mgl: val(v, 'od'), temperatura_c: val(v, 'temp'), ph: val(v, 'ph'), amonia_mgl: val(v, 'am'), obs: String(v.obs || '').trim() || null };
+          // colunas do sql/49: só vão quando têm valor ou já tinham (banco sem elas continua aceitando a correção)
+          for (const [k, col] of [['dt', 'dureza_mgl'], ['at', 'alcalinidade_mgl'], ['co2', 'co2_mgl'], ['no2', 'nitrito_mgl']]) { const x = val(v, k); if (x != null || a[col] != null) r[col] = x; }
+          return r;
+        },
       };
     }
     if (tab === 'manejos') {

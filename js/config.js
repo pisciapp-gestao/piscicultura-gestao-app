@@ -78,8 +78,13 @@ export const CLIMA = {
 // Alertas de manejo na Início (dono/gerente)
 // Água do tambaqui: Tabela 1 da cartilha "Criação de tambaqui" (Embrapa Amazônia Oriental, 2018).
 // Para as outras espécies não há faixa no app: mostra as medições, sem alerta.
-export const AGUA_TAMBAQUI = { oxigenio: { min: 4, max: 8 }, temperatura: { min: 28, max: 30, letal: 18 }, ph: { min: 5, max: 7 }, amonia: { max: 0.46 } };
-export const AGUA_LIMITES = { oxigenio: [0, 25], temperatura: [0, 50], ph: [0, 14], amonia: [0, 50] }; // valor possível de digitar
+export const AGUA_TAMBAQUI = { oxigenio: { min: 4, max: 8 }, temperatura: { min: 28, max: 30, letal: 18 }, ph: { min: 5, max: 7 }, amonia: { max: 0.46 },
+  // Embrapa: dureza e alcalinidade acima de 20 mg/L de CaCO3, gás carbônico abaixo de 10 mg/L (Doc. 49/2021, alevinos de tambaqui),
+  // nitrito abaixo de 0,1 mg/L (Comunicado Técnico 152/2018, tambaqui)
+  dureza: { min: 20 }, alcalinidade: { min: 20 }, co2: { max: 10 }, nitrito: { max: 0.1 } };
+// colunas da água que só existem depois do sql/49: vão ao banco só quando preenchidas
+export const AGUA_NOVOS = ['dureza_mgl', 'alcalinidade_mgl', 'co2_mgl', 'nitrito_mgl'];
+export const AGUA_LIMITES = { oxigenio: [0, 25], temperatura: [0, 50], ph: [0, 14], amonia: [0, 50], dureza: [0, 1000], alcalinidade: [0, 1000], co2: [0, 100], nitrito: [0, 20] }; // valor possível de digitar
 export const CATEGORIAS_DESPESA = [['energia', 'Energia'], ['mao_de_obra', 'Mão de obra'], ['probiotico', 'Probiótico'], ['manutencao', 'Manutenção'], ['combustivel', 'Combustível'], ['outros', 'Outros']];
 export const ALERTAS = {
   biometriaDias: 30,     // lote sem pesagem há mais que isso: números estimados desatualizados
