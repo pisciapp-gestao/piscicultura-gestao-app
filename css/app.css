@@ -557,6 +557,10 @@ small.falta-nota { display: block; color: var(--alerta); font-size: .8rem; font-
 /* ----- ração fornecida (relatório do dia/semana) ----- */
 .outro-dia { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: .75rem 0 1rem; color: var(--tinta-2); font-size: .9rem; }
 .outro-dia input { width: auto; min-width: 10.5rem; }
+/* período escolhido (De/Até) nos relatórios de ração e probiótico */
+.periodo-datas { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin: .75rem 0 1rem; }
+.periodo-datas label { color: var(--tinta-2); font-size: .9rem; }
+.periodo-datas input { width: 100%; min-width: 0; }
 .racao-total { display: flex; flex-direction: column; gap: .1rem; padding: 1rem 1.05rem; margin-bottom: .75rem; border-radius: var(--r-card); background: var(--campo-bg); }
 .racao-total small { font-size: .85rem; color: var(--tinta-2); }
 .racao-total b { font-size: 2rem; font-weight: 400; line-height: 1.1; letter-spacing: -.02em; }

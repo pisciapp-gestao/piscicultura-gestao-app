@@ -39,7 +39,7 @@ const ROTULO_LANC = { racao: 'Ração', biometria: 'Pesagem', mortalidade: 'Mort
 
 const TITULO2 = { racao: 'Quantidade de ração', biometria: 'Pesagem dos peixes', mortalidade: 'Peixes mortos', despesca: 'Dados da despesca', manejo: 'Aplicação de probiótico', agua: 'Medição da água' };
 
-function camposDoTipo(tipo, kgSaco, verDinheiro = false) {
+function camposDoTipo(tipo, kgSaco, verDinheiro = false, gerente = false) {
   if (tipo === 'racao') {
     return `<label>Quantos kg de ração?
       <input id="racao-kg" class="grande" type="text" inputmode="decimal" autocomplete="off" placeholder="0" required></label>
@@ -121,10 +121,10 @@ function camposDoTipo(tipo, kgSaco, verDinheiro = false) {
         <small class="mudo" id="desp-desc-ajuda">O peso líquido é preenchido sozinho.</small></label>
       <label><span class="rot">Peso total líquido (kg) <small class="opc">opcional</small></span>
         <input id="desp-liquido" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 9356"></label>
-      ${verDinheiro ? `<label><span class="rot">Preço de venda por kg <small class="opc">opcional</small></span>
+      ${verDinheiro || gerente ? `<label><span class="rot">Preço de venda por kg <small class="opc">opcional</small></span>
         <span class="com-prefixo"><em>R$</em><input id="desp-preco" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="0,00"></span></label>
       <label><span class="rot">Comprador <small class="opc">opcional</small></span>
-        <input id="desp-comprador" type="text" maxlength="80" autocomplete="off"></label>` : ''}
+        <input id="desp-comprador" type="text" maxlength="80" autocomplete="off"></label>${!verDinheiro ? '<small class="mudo" id="desp-preco-ajuda">O preço vai para o dono. O valor total da venda só o dono vê.</small>' : ''}` : ''}
       <div class="calc resultado" id="desp-calc" hidden></div>`;
   }
   return `<label>Quantos peixes morreram?
@@ -229,7 +229,7 @@ export async function renderLancar(ctx, el, params = {}) {
       </section>` : ''}
       <section class="passo tipo-${tipo}">
         <h2 class="passo-t"><i>${porRacao ? 3 : 2}</i> ${TITULO2[tipo]}</h2>
-        ${camposDoTipo(tipo, kgSaco, ctx.verDinheiro && ctx.verDinheiro())}
+        ${camposDoTipo(tipo, kgSaco, ctx.verDinheiro && ctx.verDinheiro(), !!(ctx.podeGerir && ctx.podeGerir()) && !(ctx.verDinheiro && ctx.verDinheiro()))}
         <div class="data-linha"><span>Data: <b id="data-txt">hoje</b></span><button type="button" class="link" id="b-data">Mudar</button></div>
         <label id="data-wrap" hidden>Data <input id="data" type="date" value="${hoje}" max="${hoje}" required></label>
       </section>
@@ -553,7 +553,7 @@ export async function renderLancar(ctx, el, params = {}) {
       if (i.medioLiquidoKg != null) L.push(`Peso médio líquido: ${pesoMedioTxt(i.medioLiquidoKg)} por peixe`, `Diferença: ${fmtNum(i.difKg, 0)} kg (${fmtNum(i.difPct, 1)}% do bruto)`);
       if (i.peixesHa != null) L.push(`${fmtInt(i.peixesHa)} peixes por hectare`);
       const prTxt = (f.querySelector('#desp-preco') || { value: '' }).value.trim(), pr = prTxt ? numMoeda(prTxt) : null;
-      if (pr > 0) L.push(`Receita: ${fmtBRL(i.kgVendido * pr)} (${fmtNum(i.kgVendido, 0)} kg ${i.receitaSobre} × ${fmtBRL(pr)})`);
+      if (pr > 0 && ctx.verDinheiro && ctx.verDinheiro()) L.push(`Receita: ${fmtBRL(i.kgVendido * pr)} (${fmtNum(i.kgVendido, 0)} kg ${i.receitaSobre} × ${fmtBRL(pr)})`);
       box.textContent = L.join('\n'); box.hidden = false;
     };
     f.querySelectorAll('#desp-tipo .tile').forEach((b) => b.addEventListener('click', () => {
@@ -808,7 +808,7 @@ export async function renderLancar(ctx, el, params = {}) {
         dadosRapidos(),
       ]);
       if (!despescaLigada) return mostrarErro('A despesca ainda não foi ativada neste sistema (falta rodar o sql/20 no Supabase).');
-      // preço e comprador: só o dono vê e informa (valores em R$ só para o dono, sql/23 e sql/28)
+      // preço e comprador: o dono e o gerente informam (o gerente só digita, não vê receita: sql/51, 30/12/2026)
       const precoTxt = (f.querySelector('#desp-preco') || { value: '' }).value.trim(), preco = precoTxt ? numMoeda(precoTxt) : null;
       if (precoTxt && !(preco > 0 && preco <= 1000)) return mostrarErro('Confira o preço de venda por kg (até R$ 1.000), ou deixe em branco.');
       const comprador = (f.querySelector('#desp-comprador') || { value: '' }).value.trim();
