@@ -126,7 +126,7 @@ async function enviar(client, userId, forcar) {
         }
         let error = null, status = 0;
         try {
-          // a venda da despesca (preço/comprador, só do dono) viaja junto na fila, mas vai para outra tabela (sql/28)
+          // a venda da despesca (preço/comprador: o dono e, desde o sql/51, o gerente) viaja junto na fila, mas vai para outra tabela (sql/28)
           const { _venda, ...registro } = it.payload;
           ({ error, status } = await client.from(it.tabela).insert(registro));
           // banco ainda sem a coluna "causa" (sql/08 não rodado): salva sem ela em vez de travar a fila
@@ -152,8 +152,12 @@ async function enviar(client, userId, forcar) {
           const v = it.payload._venda;
           let ev = null, sv = 0;
           try {
-            ({ error: ev, status: sv } = await client.from('despesca_vendas')
-              .upsert({ despesca_uuid: it.payload.uuid_local, preco_kg: v.preco_kg ?? null, comprador: v.comprador || null }, { onConflict: 'despesca_uuid' }));
+            // sql/51: grava pela função (o gerente também lança o preço, sem poder ler a tabela); sem ela, grava direto (só o dono)
+            ({ error: ev, status: sv } = await client.rpc('registrar_venda_despesca', { p_despesca: it.payload.uuid_local, p_preco: v.preco_kg ?? null, p_comprador: v.comprador || null }));
+            if (ev && (ev.code === 'PGRST202' || ev.code === '42883')) {
+              ({ error: ev, status: sv } = await client.from('despesca_vendas')
+                .upsert({ despesca_uuid: it.payload.uuid_local, preco_kg: v.preco_kg ?? null, comprador: v.comprador || null }, { onConflict: 'despesca_uuid' }));
+            }
           } catch (e) { ev = { message: String((e && e.message) || e), code: '' }; }
           if (ev) {
             if (!error) await anotarNoResumo(it.tabela, it.payload); // a despesca entrou: o resumo já conta

@@ -1,0 +1,45 @@
+// Testa o sql/51: gerente digita o preço da despesca pela função, mas não lê a venda (receita); funcionário não grava; outra fazenda não.
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const DIR = process.env.SQL_DIR || fileURLToPath(new URL('../../sql/', import.meta.url));
+let ok = true; const checa = (c, m) => { console.log((c ? 'OK    ' : 'FALHA ') + m); ok = ok && c; };
+const db = new PGlite();
+await db.exec(`create role anon; create role authenticated; create schema auth; create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('teste.uid', true), '')::uuid $$; grant usage on schema auth to anon, authenticated;`);
+await db.exec(`grant usage on schema public to anon, authenticated;
+  alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
+  alter default privileges in schema public grant execute on functions to anon, authenticated;`);
+for (const f of readdirSync(DIR).filter((f) => /^\d\d_.*\.sql$/.test(f) && !f.startsWith('05_')).sort()) await db.exec(readFileSync(DIR + f, 'utf8'));
+await db.exec(readFileSync(DIR + '51_gerente_preco_despesca.sql', 'utf8')); // de novo: pode repetir
+const L = '00000000-0000-4000-8000-0000000000c1', U1 = '00000000-0000-4000-8000-0000000000d1', U2 = '00000000-0000-4000-8000-0000000000d2';
+const D = '00000000-0000-4000-8000-0000000000a1', G = '00000000-0000-4000-8000-0000000000a2', W = '00000000-0000-4000-8000-0000000000a3', T = '00000000-0000-4000-8000-0000000000b1';
+await db.exec(`insert into auth.users values ('${D}','d@x'), ('${G}','g@x'), ('${W}','w@x');`);
+const como = async (uid, sql) => { await db.exec(`set role authenticated; set teste.uid = '${uid}';`); try { return { rows: (await db.query(sql)).rows }; } catch (e) { return { erro: e.message, rows: [] }; } finally { await db.exec('reset role;'); } };
+await como(D, `select criar_fazenda('Fazenda X', 'Dono', '111.444.777-35')`);
+const F = (await db.query(`select fazenda_id f from usuarios where id = '${D}'`)).rows[0].f;
+await db.exec(`insert into usuarios (id, fazenda_id, nome, papel) values ('${W}','${F}','Func','funcionario'), ('${G}','${F}','Ger','gerente');
+  insert into tanques (id, fazenda_id, nome) values ('${T}','${F}','T1');
+  insert into usuario_tanques (usuario_id, tanque_id) values ('${W}','${T}') on conflict do nothing;`);
+await db.exec(`insert into lotes (id, tanque_id, tipo, especie, data_entrada, quantidade_inicial, peso_inicial_kg) values ('${L}','${T}','engorda','Tambaqui','2026-09-01',3000,300);
+  insert into despescas (uuid_local,lote_id,data,tipo,quantidade,peso_bruto_kg,registrado_por) values ('${U1}','${L}','2026-12-30','parcial',500,1000,'${G}'), ('${U2}','${L}','2026-12-30','parcial',100,200,'${D}');`);
+const venda = async (u) => (await db.query(`select preco_kg::float p, comprador c from despesca_vendas where despesca_uuid = '${u}'`)).rows[0];
+let r = await como(G, `select registrar_venda_despesca('${U1}', 9.5, 'Frigorífico A')`);
+checa(!r.erro, 'gerente grava o preço da despesca' + (r.erro ? ': ' + r.erro : ''));
+let v = await venda(U1); checa(v && v.p === 9.5 && v.c === 'Frigorífico A', 'preço e comprador chegaram para o dono ' + JSON.stringify(v));
+r = await como(G, `select count(*)::int n from despesca_vendas`); checa(r.erro || r.rows[0].n === 0, 'gerente NÃO lê a venda (receita)');
+r = await como(D, `select preco_kg::float p from despesca_vendas where despesca_uuid = '${U1}'`); checa(r.rows[0] && r.rows[0].p === 9.5, 'dono vê o preço que o gerente digitou');
+r = await como(G, `select registrar_venda_despesca('${U1}', 10, null)`); checa(!r.erro && (await venda(U1)).p === 10, 'gerente corrige o preço (gravar de novo substitui)');
+r = await como(G, `select registrar_venda_despesca('${U1}', null, null)`); checa(!r.erro && !!(await venda(U1)), 'gerente não apaga a venda (vazio não faz nada)');
+r = await como(D, `select registrar_venda_despesca('${U1}', null, null)`); checa(!r.erro && !(await venda(U1)), 'dono apaga a venda deixando vazio');
+r = await como(G, `select registrar_venda_despesca('${U2}', 2000, null)`); checa(!!r.erro && !(await venda(U2)), 'preço acima de R$ 1.000 é recusado');
+r = await como(W, `select registrar_venda_despesca('${U2}', 9, null)`); checa(!!r.erro && !(await venda(U2)), 'funcionário não grava preço');
+r = await como(G, `select registrar_venda_despesca('00000000-0000-4000-8000-0000000000ff', 9, null)`); checa(!!r.erro, 'despesca que não existe: recusa');
+r = await como(D, `select registrar_venda_despesca('${U2}', 8.75, null)`); checa(!r.erro && (await venda(U2)).p === 8.75, 'dono continua gravando');
+// outra fazenda
+const D2 = '00000000-0000-4000-8000-0000000000a9';
+await db.exec(`insert into auth.users values ('${D2}','d2@x')`);
+await como(D2, `select criar_fazenda('Outra', 'Dono2', '529.982.247-25')`);
+r = await como(D2, `select registrar_venda_despesca('${U2}', 1, null)`); checa(!!r.erro && (await venda(U2)).p === 8.75, 'dono de outra fazenda não mexe nesta despesca');
+r = await db.query(`select has_function_privilege('anon', 'registrar_venda_despesca(uuid,numeric,text)', 'execute') a`); checa(r.rows[0].a === false, 'visitante sem login não usa a função');
+console.log('RESULTADO:', ok ? 'TUDO OK' : 'COM FALHAS'); if (!ok) process.exit(1);

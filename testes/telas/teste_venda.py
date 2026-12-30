@@ -1,12 +1,21 @@
-# Venda na despesca (só o dono; tabela despesca_vendas, sql/28), com o Supabase SIMULADO:
-# preço, comprador, receita, validações, envio, relatório, PDF, correção, e gerente/funcionário sem dinheiro.
+# Venda na despesca (tabela despesca_vendas, sql/28; desde o sql/51 o gerente também DIGITA o preço, pela função
+# registrar_venda_despesca, sem ver a receita), com o Supabase SIMULADO: preço, comprador, receita, validações, envio,
+# relatório, PDF, correção, gerente que só digita e funcionário sem dinheiro.
 import os
 _ARQ = os.path.abspath(__file__)
 _PRE = open(os.path.join(os.path.dirname(_ARQ), 'teste_despesca.py'), encoding='utf-8').read().split('with sync_playwright() as pw:')[0]
 exec(_PRE)
-SEM = {'tabela': False, 'recusa': False}
+SEM = {'tabela': False, 'recusa': False, 'semfuncao': False}
 _rota = rota
 def rota(route, req):
+    if '/rest/v1/rpc/registrar_venda_despesca' in req.url:
+        if SEM['tabela'] or SEM['semfuncao']:
+            return route.fulfill(status=404, content_type='application/json', body=json.dumps({'code': 'PGRST202', 'message': 'Could not find the function public.registrar_venda_despesca'}))
+        a = json.loads(req.post_data or '{}'); body = {'despesca_uuid': a.get('p_despesca'), 'preco_kg': a.get('p_preco'), 'comprador': a.get('p_comprador')}
+        est['posts'].append(('despesca_vendas', body)); est['posts'].append(('rpc_venda', body))
+        if SEM['recusa']: return route.fulfill(status=400, content_type='application/json', body=json.dumps({'code': 'P0001', 'message': 'Só o dono e o gerente informam o preço da despesca'}))
+        est['despesca_vendas'] = [v for v in est.get('despesca_vendas', []) if v['despesca_uuid'] != body['despesca_uuid']] + [body]
+        return route.fulfill(status=204, body='')
     if '/rest/v1/despesca_vendas' in req.url:
         if SEM['tabela']:
             return route.fulfill(status=404, content_type='application/json', body=json.dumps({'code': 'PGRST205', 'message': "Could not find the table 'public.despesca_vendas'"}))
@@ -88,11 +97,15 @@ with sync_playwright() as pw:
     checa(p and not any(k in p[-1] for k in ('preco_kg', 'comprador')), f'corrigir: a despesca vai sem preço {p[-1:] }')
     checa(v and v[-1]['despesca_uuid'] == UL and v[-1]['preco_kg'] == 10 and v[-1]['comprador'] is None, f'corrigir: o preço novo vai para a venda {v}'); pg.close()
 
-    # gerente: lança a despesca, mas sem campo de preço, sem receita e sem preço para corrigir
+    # gerente (sql/51, 30/12/2026): DIGITA o preço e o comprador, mas não vê a receita
     pg = abrir_em(b, 'gerente'); form(pg)
-    checa(pg.locator('#desp-preco').count() == 0 and pg.locator('#desp-comprador').count() == 0, 'gerente: sem preço e comprador no Lançar')
-    pg.fill('#desp-qtd', '40'); pg.fill('#desp-bruto', '120'); pg.click('#f button[type=submit]'); pg.wait_for_selector('.sucesso', timeout=10000); pg.wait_for_timeout(1200)
-    checa(len(desp()) == 1 and not vend(), 'gerente: grava a despesca, nada de venda')
+    checa(pg.locator('#desp-preco').count() == 1 and pg.locator('#desp-comprador').count() == 1 and 'só o dono vê' in pg.inner_text('#f'), 'gerente: tem preço e comprador no Lançar, com o aviso de que o total só o dono vê')
+    pg.fill('#desp-qtd', '40'); pg.fill('#desp-bruto', '120'); pg.fill('#desp-preco', '9,50'); pg.fill('#desp-comprador', 'Frigorífico A'); pg.wait_for_timeout(300)
+    checa('Receita' not in pg.inner_text('#desp-calc') and 'R$' not in pg.inner_text('#desp-calc'), 'gerente: a conta ao vivo não mostra a receita')
+    pg.click('#f button[type=submit]'); pg.wait_for_selector('.sucesso', timeout=10000); pg.wait_for_timeout(1500)
+    rv = [x for t, x in est['posts'] if t == 'rpc_venda']
+    checa(len(desp()) == 1 and rv and rv[-1]['preco_kg'] == 9.5 and rv[-1]['comprador'] == 'Frigorífico A' and rv[-1]['despesca_uuid'] == desp()[0]['uuid_local'], f'gerente: a despesca vai e o preço vai pela função do sql/51 {rv}')
+    checa('Receita' not in pg.inner_text('#view') and '1.140' not in pg.inner_text('#view'), 'gerente: tela de salvo sem receita')
     est['despescas'] = [dict(LINHA)]; est['despesca_vendas'] = [dict(VENDA)]
     pg.goto(BASE + f'#/relatorio/{L1}'); pg.wait_for_selector('.seg button[data-aba=resumo]', timeout=15000); pg.wait_for_timeout(500)
     t = pg.inner_text('#painel'); checa('19.000' not in t and 'Receita' not in t and 'Peixaria' not in t, 'gerente: sem receita nem comprador no relatório')
