@@ -469,6 +469,10 @@ export function criarApi(client) {
     async racaoPeriodo(desde) {
       return todos(() => client.from('racao_consumo').select('id,data,tanque_id,quantidade_kg').gte('data', desde).order('data').order('id'));
     },
+    // probiótico de todos os lotes visíveis a partir de uma data (relatório de probiótico, 30/12/2026)
+    async manejosPeriodo(desde) {
+      return todos(() => client.from('manejos').select('id,data,lote_id,produto,dose,unidade,via,obs,registrado_por').gte('data', desde).order('data').order('id'));
+    },
     // mortes de todos os lotes visíveis a partir de uma data (resumo da semana na tela Início); sem o sql/08, vem sem a causa
     async mortalidadePeriodo(desde) {
       const ler = (cols) => todos(() => client.from('mortalidade').select(cols).gte('data', desde).order('id'));
