@@ -9,7 +9,7 @@ import { confirmar, formulario } from '../dialogo.js';
 import { icone } from '../icons.js';
 import { esc, fmtData, fmtNum, fmtInt, fmtBRL, hojeISO, num, ROTULO_TIPO, faseCss, nomeArquivo, dataArquivo, progresso, fmtPct, numDecimal, numMoeda, moedaCampo, pesoMedioTxt, celulaCsv } from '../util.js';
 import { pizza, COR_FASE, ORDEM_FASE } from '../graficos.js';
-import { calcularNaIdade, fimDoLote, mediaDe, vivosDoLote, indicadoresDespesca, avisoPesoMedio, avaliarAgua, ehTambaqui, pesoHoje } from '../calc.js';
+import { calcularNaIdade, fimDoLote, mediaDe, vivosDoLote, indicadoresDespesca, avisoPesoMedio, avaliarAgua, aguaExtrasTxt, ehTambaqui, pesoHoje } from '../calc.js';
 import { calcularLote, precoMedioKg, precoRacaoDoLote, pontosPeso, pesoMedioKg, evolucaoPeso, racaoPorSemana, matrizRacao, situacaoEstoque, previsaoRacao } from '../calc.js';
 import { metaDe, metasDe, htmlPrevRacao, conversaoDe, conversaoDoLote, PROXIMA_FASE } from './despesca.js';
 
@@ -55,8 +55,8 @@ export function montarCsv(lote, nomeTanque, calc, bios, mort, rac, quem, desp = 
     desp.forEach((d) => L.push([fmtData(d.data), d.tipo === 'total' ? 'Total' : 'Parcial', d.quantidade, csvNum(d.peso_bruto_kg, 3), csvNum(d.peso_liquido_kg, 3), csvNum(d.preco_kg, 2), csvNum(indicadoresDespesca(d).receita, 2), d.comprador || '', quem(d.registrado_por)]));
   }
   if (agua.length) {
-    L.push([], ['QUALIDADE DA ÁGUA'], ['Data', 'Hora', 'Oxigênio (mg/L)', 'Temperatura (°C)', 'pH', 'Amônia tóxica (mg/L)', 'Observação', 'Registrado por']);
-    agua.forEach((a) => L.push([fmtData(a.data), a.hora || '', csvNum(a.oxigenio_mgl, 2), csvNum(a.temperatura_c, 1), csvNum(a.ph, 2), csvNum(a.amonia_mgl, 3), a.obs || '', quem(a.registrado_por)]));
+    L.push([], ['QUALIDADE DA ÁGUA'], ['Data', 'Hora', 'Oxigênio (mg/L)', 'Temperatura (°C)', 'pH', 'Amônia tóxica (mg/L)', 'Dureza total (mg/L)', 'Alcalinidade total (mg/L)', 'CO2 (mg/L)', 'Nitrito (mg/L)', 'Observação', 'Registrado por']);
+    agua.forEach((a) => L.push([fmtData(a.data), a.hora || '', csvNum(a.oxigenio_mgl, 2), csvNum(a.temperatura_c, 1), csvNum(a.ph, 2), csvNum(a.amonia_mgl, 3), csvNum(a.dureza_mgl, 0), csvNum(a.alcalinidade_mgl, 0), csvNum(a.co2_mgl, 1), csvNum(a.nitrito_mgl, 2), a.obs || '', quem(a.registrado_por)]));
   }
   if (man.length) {
     L.push([], ['PROBIÓTICO'], ['Data', 'Produto', 'Dose', 'Unidade', 'Aplicação', 'Observação', 'Registrado por']);
@@ -92,6 +92,7 @@ export async function renderRelatorios(ctx, el) {
     <div class="hub">
       ${ctx.verDinheiro() ? `<a class="hub-card" href="#/lucro"><span class="item-ic">${icone('relatorio')}</span><span class="esq"><b>Lucro por ciclo</b><small>Receita, custos e lucro de cada lote, para comparar os tanques.</small></span><span class="seta">${icone('direita', 20)}</span></a>` : ''}
       <a class="hub-card" href="#/relatorio/racao"><span class="item-ic">${icone('lancar')}</span><span class="esq"><b>Ração fornecida</b><small>Quanta ração cada tanque recebeu, hoje ou na semana. Dá para enviar pelo WhatsApp.</small></span><span class="seta">${icone('direita', 20)}</span></a>
+      <a class="hub-card" href="#/relatorio/probiotico"><span class="item-ic">${icone('probi')}</span><span class="esq"><b>Probiótico aplicado</b><small>Quanto probiótico cada tanque recebeu, por produto. Dá para enviar pelo WhatsApp.</small></span><span class="seta">${icone('direita', 20)}</span></a>
       <a class="hub-card" href="#/estoque"><span class="item-ic">${icone('estoque')}</span><span class="esq"><b>Estoque de ração</b><small>Quanto resta no galpão e para quantos dias dá.</small></span><span class="seta">${icone('direita', 20)}</span></a>
       <button class="hub-card" id="b-pdf-fazenda" type="button"><span class="item-ic">${icone('relatorio')}</span><span class="esq"><b>Relatório geral da fazenda</b><small>PDF com estoque, lotes e mortalidade, para compartilhar.</small></span><span class="seta">${icone('direita', 20)}</span></button>
     </div>
@@ -129,12 +130,12 @@ export async function renderRelatorios(ctx, el) {
       const ritmoHoje = !porRacao && !(Number(engorda && engorda.consumo_7d_kg) > 0) && hojeKgEng > 0;
       const saldoPdf = porRacao ? { saldo_kg: somaR('saldo_kg', true), total_comprado_kg: somaR('total_comprado_kg'), total_consumido_kg: somaR('total_consumido_kg') } : saldo;
       const refSit = porRacao ? saldosTipo.linhas[0] : engorda;
-      const precoKg = ctx.verDinheiro() ? precoMedioKg(compras) : null;
+      const precoKg = ctx.verCustos() ? precoMedioKg(compras) : null;
       const nomeDe = (tid) => (tanques.find((t) => t.id === tid) || {}).nome || '';
       const ativos = lotes.filter((l) => l.ativo);
       const detalhes = await Promise.all(ativos.map(async (l) => {
         const { bios, mort, rac, desp, transf } = await ctx.api.dadosLote(l.id, { venda: ctx.verDinheiro() });
-        return { nomeTanque: nomeDe(l.tanque_id), lote: l, c: calcularLote(l, bios, mort, rac, hoje, ctx.verDinheiro() ? precoRacaoDoLote(compras, l.tipo) : null, desp, transf) };
+        return { nomeTanque: nomeDe(l.tanque_id), lote: l, c: calcularLote(l, bios, mort, rac, hoje, ctx.verCustos() ? precoRacaoDoLote(compras, l.tipo) : null, desp, transf) };
       }));
       detalhes.sort((a, b) => String(a.nomeTanque).localeCompare(String(b.nomeTanque), 'pt-BR', { numeric: true, sensitivity: 'base' }));
       const porDia = new Map(); const porTanque = new Map();
@@ -144,7 +145,7 @@ export async function renderRelatorios(ctx, el) {
       const racaoTanque = tanques.filter((t) => porTanque.has(t.id)).map((t) => ({ nome: t.nome, kg: porTanque.get(t.id) }))
         .sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR', { numeric: true, sensitivity: 'base' }));
       const doc = gerarPdfFazenda(jsPDF, {
-        logo: ctx.state.ref.logo || null, fazenda: (ctx.state.perfil.fazendas && ctx.state.perfil.fazendas.nome) || 'Piscicultura', geradoEm: hoje, kgSaco: kgS, gerir, dinheiro: ctx.verDinheiro(), fontes, saldo: saldoPdf || {},
+        logo: ctx.state.ref.logo || null, fazenda: (ctx.state.perfil.fazendas && ctx.state.perfil.fazendas.nome) || 'Piscicultura', geradoEm: hoje, kgSaco: kgS, gerir, dinheiro: ctx.verCustos(), fontes, saldo: saldoPdf || {},
         sit: situacaoEstoque(refSit && refSit.saldo_kg, ritmoHoje ? hojeKgEng * 7 : refSit && refSit.consumo_7d_kg, ESTOQUE_ATENCAO_DIAS, ESTOQUE_CRITICO_DIAS), ritmoHoje, soEngorda: !!tiposR,
         racaoQueAcaba: porRacao && refSit ? refSit.nome : null,
         lotes: detalhes, racaoDia, racaoTanque, precoKg, ultimaContagem: contagens[0] || null,
@@ -177,7 +178,7 @@ export async function renderRelatorioLote(ctx, el, id) {
   const temReg = bios.length || mort.length || rac.length || desp.length || transf.length;
   const fim = lote.ativo || !temReg ? hoje : fimDoLote(lote, bios, mort, rac, hoje, desp, transf);
   // preço da ração que este lote come (alevino é mais cara que engorda)
-  const precoLote = (l) => (ctx.verDinheiro() ? precoRacaoDoLote(compras, l.tipo) : null);
+  const precoLote = (l) => (ctx.verCustos() ? precoRacaoDoLote(compras, l.tipo) : null);
   const c = calcularLote(lote, bios, mort, rac, fim, precoLote(lote), desp, transf, conversaoDoLote(lote, ctx.state.ref));
   const tanqueDoLote = (lid) => { const l = (todosLotes || []).find((x) => x.id === lid); return (l && (ctx.state.ref.tanques.find((t) => t.id === l.tanque_id) || {}).nome) || 'outro tanque'; };
   const nomeTanque = lote.tanques ? lote.tanques.nome : ((ctx.state.ref.tanques.find((t) => t.id === lote.tanque_id) || {}).nome || '');
@@ -224,7 +225,7 @@ export async function renderRelatorioLote(ctx, el, id) {
       ['Conversão alimentar', c.ca, ant && ant.ca, med('ca'), (v) => (v == null ? '—' : fmtNum(v, 2)), false],
       ['Sobrevivência', c.sobrevivencia, ant && ant.sobrevivencia, med('sobrevivencia'), (v) => (v == null ? '—' : `${fmtPct(v)}%`), true],
       ['Ração por mil peixes', porMil(c, lote), ant && porMil(ant, anteriorTanque), medPorMil, (v) => (v == null ? '—' : `${fmtNum(v, 0)} kg`), null],
-      ...(ctx.verDinheiro() ? [['Custo da ração por kg produzido', c.custoKgProduzido, ant && ant.custoKgProduzido, med('custoKgProduzido'), (v) => (v == null ? '—' : fmtBRL(v)), false]] : []),
+      ...(ctx.verCustos() ? [['Custo da ração por kg produzido', c.custoKgProduzido, ant && ant.custoKgProduzido, med('custoKgProduzido'), (v) => (v == null ? '—' : fmtBRL(v)), false]] : []),
     ];
     // marca melhor/pior em relação à média da fase (ou ao ciclo anterior); só diferenças de 5% ou mais
     const marca = (este, ref, maior) => {
@@ -321,8 +322,8 @@ export async function renderRelatorioLote(ctx, el, id) {
         ${c.biomassaEstimada != null
           ? linhaNum('Biomassa hoje (estimada)', '≈ ' + fmtNum(c.biomassaEstimada, 0) + ' kg', `${c.biomassaAtual != null ? `na última biometria: ${fmtNum(c.biomassaAtual, 0)} kg · ` : ''}${fmtNum(c.racaoDesdeBio, 0)} kg de ração desde ${fmtData(c.estimadoDesde)}`)
           : linhaNum('Biomassa estimada', c.biomassaAtual != null ? fmtNum(c.biomassaAtual, 0) + ' kg' : '—', `na entrada: ${fmtNum(c.biomassaInicial, 0)} kg`)}
-        ${ctx.verDinheiro() ? linhaNum('Custo de ração', c.custoRacao != null ? fmtBRL(c.custoRacao) : '—', c.custoRacao != null ? 'pelo preço médio pago por kg' : 'registre o valor nas compras') : ''}
-        ${ctx.verDinheiro() ? linhaNum('Custo de ração por kg produzido', c.custoKgProduzido != null ? fmtBRL(c.custoKgProduzido) : '—', c.custoKgProduzido != null ? 'ração até a última biometria ÷ peixe que ganhou peso' : 'precisa de preço nas compras e biometria com ganho') : ''}
+        ${ctx.verCustos() ? linhaNum('Custo de ração', c.custoRacao != null ? fmtBRL(c.custoRacao) : '—', c.custoRacao != null ? 'pelo preço médio pago por kg' : 'registre o valor nas compras') : ''}
+        ${ctx.verCustos() ? linhaNum('Custo de ração por kg produzido', c.custoKgProduzido != null ? fmtBRL(c.custoKgProduzido) : '—', c.custoKgProduzido != null ? 'ração até a última biometria ÷ peixe que ganhou peso' : 'precisa de preço nas compras e biometria com ganho') : ''}
       </ul></div>
       <p class="mudo nota">${c.pmEstimadoG != null ? (c.pelaConversao ? `O peso de hoje sai da sua conversão: peso da última pesagem + ração dada desde então ÷ (${fmtNum(c.pelaConversao, Math.round(c.pelaConversao * 100) % 10 ? 2 : 1)} × peixes vivos). A próxima biometria corrige. ` : 'O peso de hoje é estimado pela ração dada desde a última pesagem, pela tabela de alimentação do tambaqui ajustada ao que este lote gasta de verdade. A próxima biometria corrige. ') : ''}Valores estimados usam o peso médio da última biometria e a mortalidade registrada. Quanto mais biometrias, mais confiável.</p>
     </section>
@@ -351,8 +352,8 @@ export async function renderRelatorioLote(ctx, el, id) {
     return `
     <div class="card destaques3">
       ${destaque('Ração fornecida', unid(fmtNum(c.racaoTotal, 0), 'kg'), `≈ ${fmtNum(c.racaoTotal / kgS, 1)} sacos` + (c.racaoMediaDia != null ? ` · média ${fmtNum(c.racaoMediaDia, 1)} kg/dia` : ''))}
-      ${ctx.verDinheiro() ? destaque('Custo de ração', c.custoRacao != null ? fmtBRL(c.custoRacao) : '—', c.custoRacao != null ? 'pelo preço médio pago por kg' : 'registre o valor nas compras') : ''}
-      ${ctx.verDinheiro() && c.custoKgProduzido != null ? destaque('Custo por kg produzido', fmtBRL(c.custoKgProduzido), 'só a ração, por kg de peixe ganho') : ''}
+      ${ctx.verCustos() ? destaque('Custo de ração', c.custoRacao != null ? fmtBRL(c.custoRacao) : '—', c.custoRacao != null ? 'pelo preço médio pago por kg' : 'registre o valor nas compras') : ''}
+      ${ctx.verCustos() && c.custoKgProduzido != null ? destaque('Custo por kg produzido', fmtBRL(c.custoKgProduzido), 'só a ração, por kg de peixe ganho') : ''}
     </div>
     <section class="bloco"><h2>Por semana</h2><div class="card">${svgSemanas(sem)}</div></section>
     <section class="bloco"><h2>Últimos lançamentos</h2>
@@ -412,7 +413,7 @@ export async function renderRelatorioLote(ctx, el, id) {
     ${secao('Biometrias', [...bios].reverse().map((b) => registro(b.data, b.registrado_por, `${pesoMedioTxt(pesoMedioKg(b))}<small>${fmtInt(b.quantidade_amostrada)} ${Number(b.quantidade_amostrada) === 1 ? 'peixe' : 'peixes'} · ${fmtNum(b.peso_amostra_kg, 3)} kg</small>`, 'biometrias', b.id, b)), 'Nenhuma biometria registrada.')}
     ${secao('Mortalidade', [...mort].reverse().map((m) => registro(m.data, m.registrado_por, `${fmtInt(m.quantidade)} peixes${m.causa ? `<small class="causa">${esc(m.causa)}</small>` : ''}`, 'mortalidade', m.id, m)), 'Nenhuma mortalidade registrada.')}
     ${gerir && desp.length ? secao('Despescas', [...desp].reverse().map((d) => registro(d.data, d.registrado_por, `${fmtNum(d.peso_bruto_kg, 0)} kg bruto<small>${d.tipo === 'total' ? 'Total' : 'Parcial'} · ${fmtInt(d.quantidade)} peixes</small>`, 'despescas', d.id)), '') : ''}
-    ${agua.length ? secao('Água', [...agua].reverse().map((a) => registro(a.data, a.registrado_por, `${[a.oxigenio_mgl != null && `O₂ ${fmtNum(Number(a.oxigenio_mgl), 1)}`, a.temperatura_c != null && `${fmtNum(Number(a.temperatura_c), 1)} °C`, a.ph != null && `pH ${fmtNum(Number(a.ph), 1)}`, a.amonia_mgl != null && `NH₃ ${fmtNum(Number(a.amonia_mgl), 2)}`].filter(Boolean).join(' · ')}${a.obs ? `<small>${esc(a.obs)}</small>` : ''}`, 'qualidade_agua', a.id, a)), '') : ''}
+    ${agua.length ? secao('Água', [...agua].reverse().map((a) => registro(a.data, a.registrado_por, `${[a.oxigenio_mgl != null && `O₂ ${fmtNum(Number(a.oxigenio_mgl), 1)}`, a.temperatura_c != null && `${fmtNum(Number(a.temperatura_c), 1)} °C`, a.ph != null && `pH ${fmtNum(Number(a.ph), 1)}`, a.amonia_mgl != null && `NH₃ ${fmtNum(Number(a.amonia_mgl), 2)}`, ...aguaExtrasTxt(a)].filter(Boolean).join(' · ')}${a.obs ? `<small>${esc(a.obs)}</small>` : ''}`, 'qualidade_agua', a.id, a)), '') : ''}
     ${man.length ? secao('Probiótico', [...man].reverse().map((m) => registro(m.data, m.registrado_por, `${String(Number(m.dose)).replace('.', ',')} ${esc(m.unidade)}<small>${esc(m.produto)} · ${m.via === 'agua' ? 'na água' : 'na ração'}${m.obs ? ` · ${esc(m.obs)}` : ''}</small>`, 'manejos', m.id, m)), '') : ''}`;
 
   const paineis = { resumo: painelResumo, peso: painelPeso, racao: painelRacao, agua: painelAgua, despesca: painelDespesca, registros: painelRegistros };
@@ -514,14 +515,20 @@ export async function renderRelatorioLote(ctx, el, id) {
     }
     if (tab === 'qualidade_agua') {
       const a = agua.find((x) => x.id === rid); if (!a) return null;
-      const LIM = { od: [0, 25], temp: [0, 50], ph: [0, 14], am: [0, 50] };
+      const LIM = { od: [0, 25], temp: [0, 50], ph: [0, 14], am: [0, 50], dt: [0, 1000], at: [0, 1000], co2: [0, 100], no2: [0, 20] };
       const txt = (v) => (v == null ? '' : String(Number(v)).replace('.', ','));
-      const lista = [['od', 'Oxigênio (mg/L)', a.oxigenio_mgl], ['temp', 'Temperatura (°C)', a.temperatura_c], ['ph', 'pH', a.ph], ['am', 'Amônia tóxica (mg/L)', a.amonia_mgl]];
+      const lista = [['od', 'Oxigênio (mg/L)', a.oxigenio_mgl], ['temp', 'Temperatura (°C)', a.temperatura_c], ['ph', 'pH', a.ph], ['am', 'Amônia tóxica (mg/L)', a.amonia_mgl],
+        ['dt', 'Dureza total (mg/L)', a.dureza_mgl], ['at', 'Alcalinidade total (mg/L)', a.alcalinidade_mgl], ['co2', 'Gás carbônico CO₂ (mg/L)', a.co2_mgl], ['no2', 'Nitrito NO₂ (mg/L)', a.nitrito_mgl]];
       const val = (v, k) => (String(v[k] ?? '').trim() === '' ? null : numDecimal(v[k]));
       return {
         lista: [dataCampo(a.data), ...lista.map(([nome, rotulo, valor]) => ({ nome, rotulo, tipo: 'text', valor: txt(valor), inputmode: 'decimal' })), { nome: 'obs', rotulo: 'Observação (opcional)', tipo: 'text', valor: a.obs || '', maxlength: 200 }],
         validar: (v) => dataOk(v.data) || (lista.every(([k]) => val(v, k) == null) ? 'Preencha pelo menos uma medição.' : null) || (lista.map(([k, r]) => { const x = val(v, k); return x != null && !(Number.isFinite(x) && x >= LIM[k][0] && x <= LIM[k][1]) ? `${r}: confira o valor.` : null; }).find(Boolean) || null),
-        montar: (v) => ({ data: v.data, oxigenio_mgl: val(v, 'od'), temperatura_c: val(v, 'temp'), ph: val(v, 'ph'), amonia_mgl: val(v, 'am'), obs: String(v.obs || '').trim() || null }),
+        montar: (v) => {
+          const r = { data: v.data, oxigenio_mgl: val(v, 'od'), temperatura_c: val(v, 'temp'), ph: val(v, 'ph'), amonia_mgl: val(v, 'am'), obs: String(v.obs || '').trim() || null };
+          // colunas do sql/49: só vão quando têm valor ou já tinham (banco sem elas continua aceitando a correção)
+          for (const [k, col] of [['dt', 'dureza_mgl'], ['at', 'alcalinidade_mgl'], ['co2', 'co2_mgl'], ['no2', 'nitrito_mgl']]) { const x = val(v, k); if (x != null || a[col] != null) r[col] = x; }
+          return r;
+        },
       };
     }
     if (tab === 'manejos') {
@@ -578,7 +585,7 @@ export async function renderRelatorioLote(ctx, el, id) {
       const [jsPDF, fontes] = await Promise.all([carregarGerador(), carregarFontes()]);
       const doc = gerarPdfLote(jsPDF, {
         logo: ctx.state.ref.logo || null, fazenda: (ctx.state.perfil.fazendas && ctx.state.perfil.fazendas.nome) || 'Piscicultura', lote, nomeTanque, c, bios, mort, rac,
-        evo: evolucaoPeso(lote, bios), semanas: racaoPorSemana(rac), agua, kgSaco: kgS, gerir, dinheiro: ctx.verDinheiro(), geradoEm: hoje, fontes, cmp: cmpPdf,
+        evo: evolucaoPeso(lote, bios), semanas: racaoPorSemana(rac), agua, kgSaco: kgS, gerir, dinheiro: ctx.verCustos(), geradoEm: hoje, fontes, cmp: cmpPdf,
       });
       const blob = doc.output('blob');
       const nome = nomeArquivo(['Relatório do lote', nomeTanque || 'Tanque', lote.especie, `lote de ${dataArquivo(lote.data_entrada)}`, dataArquivo(hoje)], 'pdf');

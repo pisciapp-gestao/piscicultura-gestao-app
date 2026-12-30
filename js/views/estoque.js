@@ -27,7 +27,7 @@ const camposRacao = (r) => ({ racao_id: r.racao_id, tipo_racao: r.fase === 'alev
 export async function renderEstoque(ctx, el, troca = null) {
   if (!troca) el.innerHTML = '<h1>Estoque de ração</h1><p class="carregando">Carregando…</p>';
   const gerir = ctx.podeGerir();
-  const din = ctx.verDinheiro(); // valor pago: só o dono vê e informa
+  const din = ctx.verCustos(); // valor pago: dono e gerente veem e informam (30/12/2026)
   const kgS = ctx.state.ref.kgSaco || PESO_SACO_PADRAO_KG;
   const sc = (kg, d = 1) => { const v = Number(kg) / kgS; return fmtNum(v, Math.abs(v - Math.round(v)) < 0.05 ? 0 : d); };
   const [saldos, todasCompras, todasContagens] = await Promise.all([
@@ -153,7 +153,7 @@ export async function renderEstoque(ctx, el, troca = null) {
         </section>
         <section class="passo tipo-estoque">
           <h2 class="passo-t"><i>2</i> Nota da compra <small class="mudo">(opcional)</small></h2>
-          ${ctx.verDinheiro() ? '<label>Valor total pago <span class="com-prefixo"><em>R$</em><input id="custo" type="text" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="0,00"></span></label>' : ''}
+          ${ctx.verCustos() ? '<label>Valor total pago <span class="com-prefixo"><em>R$</em><input id="custo" type="text" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="0,00"></span></label>' : ''}
           <label>Fornecedor <input id="forn" maxlength="80" placeholder="Ex.: Agropecuária Boa Vista"></label>
         </section>
         <p id="erro" class="erro" hidden></p>
@@ -341,7 +341,7 @@ Faltaram ${fmtNum(nota - rec, (nota - rec) % 1 ? 1 : 0)} ${nota - rec === 1 ? 's
         campos: [
           { nome: 'data', rotulo: 'Data da compra', tipo: 'date', valor: c.data_compra, max: hoje },
           { nome: 'sacos', rotulo: `Quantidade (sacos de ${fmtNum(kgS, 0)} kg)`, tipo: 'number', valor: Math.round((Number(c.quantidade_kg) / kgS) * 100) / 100, step: '0.5', min: '0.5', inputmode: 'decimal', ajuda: `Hoje: ${fmtNum(Number(c.quantidade_kg), 0)} kg.` },
-          ...(!ctx.verDinheiro() ? [] : [{ nome: 'custo', rotulo: 'Valor pago (opcional)', tipo: 'text', valor: moedaCampo(c.custo_total), prefixo: 'R$', inputmode: 'decimal', maxlength: '16', placeholder: 'Ex.: 3.940,00' }]),
+          ...(!ctx.verCustos() ? [] : [{ nome: 'custo', rotulo: 'Valor pago (opcional)', tipo: 'text', valor: moedaCampo(c.custo_total), prefixo: 'R$', inputmode: 'decimal', maxlength: '16', placeholder: 'Ex.: 3.940,00' }]),
           { nome: 'forn', rotulo: 'Fornecedor (opcional)', tipo: 'text', valor: c.fornecedor || '', maxlength: '80' },
           ...(porRacao ? [{ nome: 'tipo', rotulo: 'Qual ração', tipo: 'select', valor: c.racao_id, opcoes: saldos.racoes.filter((x) => x.ativa || x.racao_id === c.racao_id).map((x) => [x.racao_id, x.nome]) }]
             : porTipo ? [{ nome: 'tipo', rotulo: 'Qual ração', tipo: 'select', valor: c.tipo_racao || 'engorda', opcoes: [['engorda', 'Ração de engorda'], ['alevino', 'Ração de alevino']] }] : []),

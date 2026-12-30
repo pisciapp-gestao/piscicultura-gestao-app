@@ -364,6 +364,12 @@ export function amoniaToxica(total, ph, t) {
   const pKa = 0.09018 + 2729.92 / (c + 273.15);
   return a / (1 + 10 ** (pKa - p));
 }
+// dureza, alcalinidade, CO2 e nitrito em texto curto (histórico, relatório, fila)
+export function aguaExtrasTxt(a) {
+  const v = (k) => (a[k] == null || a[k] === '' ? null : Number(a[k]));
+  return [v('dureza_mgl') != null && `DT ${fmtNum(v('dureza_mgl'), 0)}`, v('alcalinidade_mgl') != null && `AT ${fmtNum(v('alcalinidade_mgl'), 0)}`,
+    v('co2_mgl') != null && `CO₂ ${fmtNum(v('co2_mgl'), 1)}`, v('nitrito_mgl') != null && `NO₂ ${fmtNum(v('nitrito_mgl'), 2)}`].filter(Boolean);
+}
 export function avaliarAgua(m) {
   const v = (k) => (m[k] == null || m[k] === '' ? null : Number(m[k]));
   const fora = [], od = v('oxigenio_mgl'), t = v('temperatura_c'), ph = v('ph'), total = v('amonia_total_mgl');
@@ -374,6 +380,11 @@ export function avaliarAgua(m) {
   else if (t != null && (t < AG.temperatura.min || t > AG.temperatura.max)) fora.push({ nivel: 'atencao', texto: `temperatura fora do ideal (${fmtNum(t, 1)} °C, ideal ${AG.temperatura.min} a ${AG.temperatura.max})` });
   if (ph != null && (ph < AG.ph.min || ph > AG.ph.max)) fora.push({ nivel: 'critico', texto: `pH fora da faixa (${fmtNum(ph, 1)}, faixa ${AG.ph.min} a ${AG.ph.max})` });
   if (am != null && am >= AG.amonia.max) fora.push({ nivel: 'critico', texto: `amônia tóxica alta (${fmtNum(am, 2)} mg/L, limite ${fmtNum(AG.amonia.max, 2)})` });
+  const dt = v('dureza_mgl'), at = v('alcalinidade_mgl'), co2 = v('co2_mgl'), no2 = v('nitrito_mgl');
+  if (dt != null && dt < AG.dureza.min) fora.push({ nivel: 'atencao', texto: `dureza baixa (${fmtNum(dt, 0)} mg/L, mínimo ${AG.dureza.min})` });
+  if (at != null && at < AG.alcalinidade.min) fora.push({ nivel: 'atencao', texto: `alcalinidade baixa (${fmtNum(at, 0)} mg/L, mínimo ${AG.alcalinidade.min})` });
+  if (co2 != null && co2 >= AG.co2.max) fora.push({ nivel: 'atencao', texto: `gás carbônico alto (${fmtNum(co2, 1)} mg/L, máximo ${AG.co2.max})` });
+  if (no2 != null && no2 >= AG.nitrito.max) fora.push({ nivel: 'atencao', texto: `nitrito alto (${fmtNum(no2, 2)} mg/L, máximo ${fmtNum(AG.nitrito.max, 1)})` });
   return fora;
 }
 

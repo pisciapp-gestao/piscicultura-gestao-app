@@ -48,6 +48,7 @@ def placa(**k):
 CENARIOS = {
     'boa': placa(),
     'atencao': placa(agua={'data': HOJE, 'hora': '06:10', 'oxigenio_mgl': 3.4, 'temperatura_c': 29.1, 'ph': 6.4, 'amonia_mgl': 0.12}),
+    'kit': placa(agua={'data': HOJE, 'hora': '06:10', 'oxigenio_mgl': 5.6, 'temperatura_c': 29.1, 'ph': 6.4, 'amonia_mgl': 0.12, 'dureza_mgl': 40, 'alcalinidade_mgl': 15, 'co2_mgl': 6.5, 'nitrito_mgl': 0.05}),
     'velha': placa(agua={'data': dia(5), 'hora': '06:10', 'oxigenio_mgl': 3.4, 'temperatura_c': 29.1}),
     'vazio': placa(lotes=[], agua=None),
     'tilapia': placa(lotes=[lote(especie='Tilápia', racao_hoje=False, pesagens=[])], whatsapp=None, mostra={'agua': True, 'crescimento': False, 'fases': False}),
@@ -110,6 +111,14 @@ with sync_playwright() as pw:
     checa('Água em atenção' in txt and 'Oxigênio baixo' in txt and 'vê o mesmo aviso' in txt, 'água em atenção: oxigênio baixo explicado')
     pg.click('details.form-dobra summary'); pg.wait_for_timeout(150)
     checa(pg.locator('li.ind', has_text='Oxigênio').locator('.tag.erro').count() == 1, 'oxigênio marcado "fora da faixa"'); ctx.close()
+
+    ctx, pg, erros, _ = abrir('kit'); txt = pg.inner_text('body')
+    checa('Água em atenção' in txt and 'Alcalinidade baixa' in txt, 'kit completo: alcalinidade baixa explicada no topo')
+    pg.click('details.form-dobra summary'); pg.wait_for_timeout(150)
+    det = pg.inner_text('body')
+    checa(all(x in det for x in ['Dureza total', '40 mg/L', 'Alcalinidade total', 'Gás carbônico (CO₂)', '6,5 mg/L', 'Nitrito (NO₂)', '0,05 mg/L']), 'placa mostra dureza, alcalinidade, CO₂ e nitrito')
+    checa(pg.locator('li.ind', has_text='Alcalinidade').locator('.tag.erro').count() == 1 and pg.locator('li.ind', has_text='Nitrito').locator('.tag.ok').count() == 1, 'alcalinidade 15 fora da faixa, nitrito 0,05 na faixa')
+    checa(not erros, f'kit: sem erro de JavaScript {erros[:2]}'); ctx.close()
 
     ctx, pg, erros, _ = abrir('velha'); txt = pg.inner_text('body')
     checa('Sem medição recente' in txt and 'mais de 2 dias' in txt and 'há 5 dias' in txt, 'medição de 5 dias atrás: não mostra a situação de hoje com dado antigo')

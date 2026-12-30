@@ -1,6 +1,7 @@
 // Camada de acesso ao Supabase. Todas as funções lançam ErroApi (mensagem já em português).
 import * as db from './db.js';
 import { uuid, traduzErro, hojeISO, ehErroDeRede } from './util.js';
+import { AGUA_NOVOS } from './config.js';
 
 // ordem das rações na tela: na sequência em que o peixe passa por elas (fase, depois proteína de maior para menor;
 // sem número, como "Inicial", vem primeiro). Ex.: Inicial · 45% · 36% · 32% · 28%.
@@ -268,12 +269,17 @@ export function criarApi(client) {
       const { error } = await client.from('qualidade_agua').select('id').limit(1);
       return !(error && (error.code === '42P01' || error.code === 'PGRST205'));
     },
-    aguaPeriodo(desde) {
-      return todos(() => client.from('qualidade_agua').select('id,data,hora,tanque_id,oxigenio_mgl,temperatura_c,ph,amonia_mgl').gte('data', desde).order('data').order('id'));
+    // dureza, alcalinidade, CO2 e nitrito só existem depois do sql/49: sem eles, lê as colunas de antes
+    async aguaPeriodo(desde) {
+      const ler = (cols) => todos(() => client.from('qualidade_agua').select(cols).gte('data', desde).order('data').order('id'));
+      const base = 'id,data,hora,tanque_id,oxigenio_mgl,temperatura_c,ph,amonia_mgl';
+      try { return await ler(base + ',' + AGUA_NOVOS.join(',')); } catch { return ler(base); } // se o erro for outro, a segunda leitura também falha e avisa
     },
     // sem o sql/27 a tabela não existe: o relatório segue sem medições
     aguaTanque(tanqueId, desde) {
-      return todos(() => client.from('qualidade_agua').select('id,data,hora,tanque_id,oxigenio_mgl,temperatura_c,ph,amonia_mgl,obs,registrado_por,criado_em').eq('tanque_id', tanqueId).gte('data', desde).order('data').order('id')).catch(() => []);
+      const ler = (cols) => todos(() => client.from('qualidade_agua').select(cols).eq('tanque_id', tanqueId).gte('data', desde).order('data').order('id'));
+      const base = 'id,data,hora,tanque_id,oxigenio_mgl,temperatura_c,ph,amonia_mgl,obs,registrado_por,criado_em';
+      return ler(base + ',' + AGUA_NOVOS.join(',')).catch(() => ler(base)).catch(() => []);
     },
     // o banco já tem a tabela de venda só do dono (sql/28)?
     async vendaAtiva() {
@@ -468,6 +474,10 @@ export function criarApi(client) {
     // ração de todos os tanques visíveis ao usuário a partir de uma data (para a tabela dia × tanque)
     async racaoPeriodo(desde) {
       return todos(() => client.from('racao_consumo').select('id,data,tanque_id,quantidade_kg').gte('data', desde).order('data').order('id'));
+    },
+    // probiótico de todos os lotes visíveis a partir de uma data (relatório de probiótico, 30/12/2026)
+    async manejosPeriodo(desde) {
+      return todos(() => client.from('manejos').select('id,data,lote_id,produto,dose,unidade,via,obs,registrado_por').gte('data', desde).order('data').order('id'));
     },
     // mortes de todos os lotes visíveis a partir de uma data (resumo da semana na tela Início); sem o sql/08, vem sem a causa
     async mortalidadePeriodo(desde) {
