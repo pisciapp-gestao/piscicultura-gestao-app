@@ -23,7 +23,7 @@ export function confirmar({ titulo, texto = '', ok = 'Confirmar', cancelar = 'Vo
       </div>`;
     const anterior = document.activeElement;
     const fechar = (valor) => {
-      document.removeEventListener('keydown', tecla);
+      document.removeEventListener('keydown', tecla); window.removeEventListener('hashchange', trocouTela);
       fundo.classList.add('sai');
       setTimeout(() => fundo.remove(), 180);
       try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch { /* ignore */ }
@@ -31,6 +31,9 @@ export function confirmar({ titulo, texto = '', ok = 'Confirmar', cancelar = 'Vo
       resolve(valor);
     };
     const tecla = (e) => { if (e.key === 'Escape') fechar(false); };
+    // voltar do celular (ou trocar de tela) cancela a janela: senão ela ficava por cima da outra tela e ainda gravava
+    const trocouTela = () => fechar(false);
+    window.addEventListener('hashchange', trocouTela);
     fundo.querySelector('[data-ok]').addEventListener('click', () => { if (!fundo.querySelector('[data-ok]').disabled) fechar(true); });
     fundo.querySelector('[data-cancelar]').addEventListener('click', () => fechar(false));
     fundo.addEventListener('click', (e) => { if (e.target === fundo) fechar(false); });
@@ -73,12 +76,15 @@ export function formulario({ titulo, texto = '', campos, ok = 'Salvar', cancelar
       </form>`;
     const form = fundo.querySelector('form'), erro = fundo.querySelector('[data-erro]');
     const fechar = (valor) => {
-      document.removeEventListener('keydown', tecla);
+      document.removeEventListener('keydown', tecla); window.removeEventListener('hashchange', trocouTela);
       fundo.classList.add('sai');
       setTimeout(() => fundo.remove(), 180);
       resolve(valor);
     };
     const tecla = (e) => { if (e.key === 'Escape') fechar(null); };
+    // voltar do celular (ou trocar de tela) cancela a janela: senão ela ficava por cima da outra tela e ainda gravava
+    const trocouTela = () => fechar(null);
+    window.addEventListener('hashchange', trocouTela);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const valores = Object.fromEntries(campos.map((c) => [c.nome, form.elements[c.nome].value]));
@@ -130,11 +136,14 @@ export function pedirTexto({ titulo, texto = '', rotulo = '', placeholder = '', 
       </form>`;
     const campo = fundo.querySelector('input'), erro = fundo.querySelector('.erro');
     const fechar = (v) => {
-      document.removeEventListener('keydown', tecla);
+      document.removeEventListener('keydown', tecla); window.removeEventListener('hashchange', trocouTela);
       fundo.classList.add('sai'); setTimeout(() => fundo.remove(), 180);
       resolve(v);
     };
     const tecla = (e) => { if (e.key === 'Escape') fechar(null); };
+    // voltar do celular (ou trocar de tela) cancela a janela: senão ela ficava por cima da outra tela e ainda gravava
+    const trocouTela = () => fechar(null);
+    window.addEventListener('hashchange', trocouTela);
     fundo.querySelector('form').addEventListener('submit', (e) => {
       e.preventDefault();
       const v = campo.value.trim().replace(/\s+/g, ' ');
