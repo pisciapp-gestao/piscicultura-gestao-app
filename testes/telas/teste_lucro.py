@@ -77,9 +77,9 @@ with sync_playwright() as pw:
     preparar('funcionario'); est['despesas_gerais'][0]['descricao'] = X; pg = abrir(b); vai(pg, '#/lucro', '.card.vazio'); checa('só para o dono' in pg.inner_text('#view'), 'funcionário: Lucro bloqueado')
     vai(pg, '#/despesas', '.card.vazio'); checa('só para o dono' in pg.inner_text('#view'), 'funcionário: Despesas bloqueado')
     vai(pg, '#/relatorio', '.hub'); checa(pg.locator('a[href="#/lucro"]').count() == 0, 'funcionário: sem o atalho'); pg.close()
-    # gerente: valores em R$ só para o dono (sql/23): sem Lucro, sem Despesas e sem o atalho
+    # gerente: Lucro (receita) só do dono; Despesas o gerente vê e lança (custos liberados na v171, sql/50)
     preparar('gerente'); pg = abrir(b); vai(pg, '#/lucro', '.card.vazio'); checa('só para o dono' in pg.inner_text('#view'), 'gerente: Lucro bloqueado')
-    vai(pg, '#/despesas', '.card.vazio'); checa('só para o dono' in pg.inner_text('#view'), 'gerente: Despesas bloqueado')
+    vai(pg, '#/despesas', '#d-desp'); checa('só para o dono' not in pg.inner_text('#view'), 'gerente: abre Despesas (vê custos desde a v171)')
     vai(pg, '#/relatorio', '.hub'); checa(pg.locator('a[href="#/lucro"]').count() == 0, 'gerente: sem o atalho'); pg.close()
     preparar('dono'); est['despesas_gerais'][0]['descricao'] = X; pg = abrir(b); vai(pg, '#/despesas', '#d-desp'); abrir_dobra(pg, '#d-desp'); checa(X in pg.inner_text('#view') and pg.evaluate('!window.__xss'), 'texto malicioso aparece como texto'); pg.close(); b.close()
 checa(not erros_js, f'sem erro de JavaScript: {erros_js[:3]}')
