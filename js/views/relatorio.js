@@ -264,6 +264,9 @@ export async function renderRelatorioLote(ctx, el, id) {
   const abas = [['resumo', 'Resumo'], ['peso', 'Peso'], ['racao', 'Ração'], ['agua', 'Água'], ...(gerir && desp.length ? [['despesca', 'Despesca']] : []), ['registros', gerir ? 'Registros' : 'Lançamentos']];
   // ?aba=registros: atalho "Lançou errado?" da tela do tanque abre direto a lista de lançamentos
   let aba = /[?&]aba=registros(&|$)/.test(location.hash) ? 'registros' : 'resumo';
+  // ?aba=despesca&editar=<id>: o "Colocar cliente e preço" da lista de lançamentos abre direto a janela desta despesca
+  const editarDesp = (location.hash.match(/[?&]editar=([\w-]{1,64})/) || [])[1];
+  if (/[?&]aba=despesca(&|$)/.test(location.hash) && abas.some(([k]) => k === 'despesca')) aba = 'despesca';
 
   // ração que falta até vender (ou passar de fase), pela tabela de alimentação, e a ração certa agora (só lote ativo)
   const blocoRacaoAteVender = () => {
@@ -581,6 +584,7 @@ export async function renderRelatorioLote(ctx, el, id) {
   }
   el.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { aba = b.dataset.aba; pintar(); }));
   pintar();
+  if (editarDesp && aba === 'despesca') { const b = painel.querySelector(`[data-edit="despescas:${editarDesp}"]`); if (b) { b.scrollIntoView({ block: 'center' }); b.click(); } }
 
   const bpdf = el.querySelector('#b-pdf');
   bpdf.addEventListener('click', async () => {
