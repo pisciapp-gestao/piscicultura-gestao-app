@@ -21,8 +21,12 @@ export class ErroApi extends Error {
 const TABELAS_EXCLUIVEIS = new Set(['despesas_gerais', 'biometrias', 'mortalidade', 'despescas', 'manejos', 'qualidade_agua', 'racao_consumo', 'racao_estoque', 'racao_contagens']);
 const TABELAS_EDITAVEIS = new Set(['biometrias', 'mortalidade', 'despescas', 'manejos', 'qualidade_agua', 'racao_consumo', 'racao_estoque', 'lotes']);
 
-// venda de uma despesca (só o dono; sql/28): preço e comprador vazios apagam a venda
+// venda de uma despesca: pela função (sql/51+53: dono e gerente; o que o gerente deixa vazio mantém o que já havia).
+// Sem a função, grava direto (só o dono, sql/28): preço e comprador vazios apagam a venda.
 async function gravarVenda(client, despescaUuid, preco, comprador) {
+  const f = await client.rpc('registrar_venda_despesca', { p_despesca: despescaUuid, p_preco: preco ?? null, p_comprador: comprador || null });
+  if (!f.error) return;
+  if (f.error.code !== 'PGRST202' && f.error.code !== '42883') throw new ErroApi(f.error);
   const apagar = preco == null && !comprador;
   const r = apagar
     ? await client.from('despesca_vendas').delete().eq('despesca_uuid', despescaUuid).select('despesca_uuid')
@@ -460,7 +464,8 @@ export function criarApi(client) {
 
     // ----- relatório de um lote -----
     // venda: true só para o dono (preço e comprador vêm da tabela só dele, sql/28)
-    async dadosLote(loteId, { venda = false } = {}) {
+    // compradores: para o gerente (sql/53): vê o comprador e se já tem preço, nunca o valor
+    async dadosLote(loteId, { venda = false, compradores = false } = {}) {
       const [bios, mort, rac, desp, man, transf] = await Promise.all([
         todos(() => client.from('biometrias').select('id,data,peso_amostra_kg,quantidade_amostrada,registrado_por,criado_em').eq('lote_id', loteId).order('data').order('id')),
         todos(() => client.from('mortalidade').select('id,data,quantidade,causa,registrado_por,criado_em').eq('lote_id', loteId).order('data').order('id'))
@@ -480,6 +485,13 @@ export function criarApi(client) {
         if (vendas) {
           const por = new Map(vendas.map((v) => [v.despesca_uuid, v]));
           for (const d of desp) { const v = por.get(d.uuid_local); d.preco_kg = v && v.preco_kg != null ? Number(v.preco_kg) : null; d.comprador = (v && v.comprador) || null; }
+        }
+      }
+      if (!venda && compradores && desp.length) {
+        const { data, error } = await client.rpc('despesca_compradores', { p_despescas: desp.map((d) => d.uuid_local) });
+        if (!error) {
+          const por = new Map((data || []).map((v) => [v.despesca_uuid, v]));
+          for (const d of desp) { const v = por.get(d.uuid_local); d.vendaGerente = true; d.comprador = (v && v.comprador) || null; d.temPreco = !!(v && v.tem_preco); }
         }
       }
       return { bios, mort, rac, desp, man, transf };

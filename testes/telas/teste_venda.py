@@ -16,6 +16,9 @@ def rota(route, req):
         if SEM['recusa']: return route.fulfill(status=400, content_type='application/json', body=json.dumps({'code': 'P0001', 'message': 'Só o dono e o gerente informam o preço da despesca'}))
         est['despesca_vendas'] = [v for v in est.get('despesca_vendas', []) if v['despesca_uuid'] != body['despesca_uuid']] + [body]
         return route.fulfill(status=204, body='')
+    if '/rest/v1/rpc/despesca_compradores' in req.url:
+        a = json.loads(req.post_data or '{}'); us = set(a.get('p_despescas') or [])
+        return route.fulfill(status=200, content_type='application/json', body=json.dumps([{'despesca_uuid': v['despesca_uuid'], 'comprador': v.get('comprador'), 'tem_preco': v.get('preco_kg') is not None} for v in est.get('despesca_vendas', []) if v['despesca_uuid'] in us]))
     if '/rest/v1/despesca_vendas' in req.url:
         if SEM['tabela']:
             return route.fulfill(status=404, content_type='application/json', body=json.dumps({'code': 'PGRST205', 'message': "Could not find the table 'public.despesca_vendas'"}))
@@ -108,12 +111,18 @@ with sync_playwright() as pw:
     checa('Receita' not in pg.inner_text('#view') and '1.140' not in pg.inner_text('#view'), 'gerente: tela de salvo sem receita')
     est['despescas'] = [dict(LINHA)]; est['despesca_vendas'] = [dict(VENDA)]
     pg.goto(BASE + f'#/relatorio/{L1}'); pg.wait_for_selector('.seg button[data-aba=resumo]', timeout=15000); pg.wait_for_timeout(500)
-    t = pg.inner_text('#painel'); checa('19.000' not in t and 'Receita' not in t and 'Peixaria' not in t, 'gerente: sem receita nem comprador no relatório')
+    t = pg.inner_text('#painel'); checa('19.000' not in t and 'Receita' not in t and '9,50' not in t, 'gerente: sem receita nem preço no relatório')
     checa(not [r for r in est.get('lidas', []) if 'despesca_vendas' in r], 'gerente: o app nem pede a tabela de venda')
-    pg.click('.seg button[data-aba=registros]'); pg.wait_for_timeout(300)
-    if pg.locator('[data-edit="despescas:d1"]').count():
-        pg.click('[data-edit="despescas:d1"]'); pg.wait_for_selector('.dialogo form')
-        checa(pg.locator('.dialogo [name=preco]').count() == 0, 'gerente: corrigir despesca sem campo de preço'); pg.click('.dialogo [data-cancelar], .dialogo button[type=button]')
+    # despesca antiga (sql/53, pedido do Victor): vê o comprador, sem o preço, e corrige cliente/preço num toque
+    pg.click('.seg button[data-aba=despesca]'); pg.wait_for_timeout(400); t = pg.inner_text('#painel')
+    checa('Peixaria Rio' in t and '9,50' not in t and '19.000' not in t and pg.locator('#painel [data-edit="despescas:d1"]').count() == 1, 'gerente: aba Despesca mostra o cliente (sem preço) e o botão de corrigir cliente e preço')
+    pg.screenshot(path='venda_gerente_despesca.png', full_page=True)
+    pg.click('#painel [data-edit="despescas:d1"]'); pg.wait_for_selector('.dialogo form'); pg.wait_for_timeout(400); pg.screenshot(path='venda_gerente_janela.png')
+    checa(pg.input_value('.dialogo [name=comprador]') == 'Peixaria Rio' and pg.input_value('.dialogo [name=preco]') == '' and 'já tem o preço' in pg.inner_text('.dialogo'), 'gerente: janela traz o cliente, preço vazio e avisa que o dono já tem o preço')
+    est['posts'].clear()
+    pg.fill('.dialogo [name=comprador]', 'Peixaria Nova'); pg.click('.dialogo button[type=submit]'); pg.wait_for_timeout(1500)
+    rv = [x for t, x in est['posts'] if t == 'rpc_venda']
+    checa(rv and rv[-1]['despesca_uuid'] == UL and rv[-1]['comprador'] == 'Peixaria Nova' and rv[-1]['preco_kg'] is None, f'gerente: troca o cliente pela função, sem mandar preço (o do dono fica) {rv}')
     pg.close()
 
     # funcionário: nada de dinheiro nem na tela nem na planilha

@@ -166,7 +166,7 @@ export async function renderRelatorioLote(ctx, el, id) {
   const lote = await ctx.api.lote(id);
   if (!lote) { el.innerHTML = '<div class="card vazio">Lote não encontrado.<br><a class="btn" href="#/relatorio">Voltar</a></div>'; return; }
   const [{ bios, mort, rac, desp, man, transf = [] }, nomes, compras, agua, todosLotes] = await Promise.all([
-    ctx.api.dadosLote(id, { venda: ctx.verDinheiro() }),
+    ctx.api.dadosLote(id, { venda: ctx.verDinheiro(), compradores: ctx.podeGerir() }),
     ctx.api.nomesUsuarios().catch(() => ({})),
     gerir ? ctx.api.compras(true).catch(() => []) : Promise.resolve([]),
     ctx.api.aguaTanque(lote.tanque_id, lote.data_entrada),
@@ -264,6 +264,9 @@ export async function renderRelatorioLote(ctx, el, id) {
   const abas = [['resumo', 'Resumo'], ['peso', 'Peso'], ['racao', 'Ração'], ['agua', 'Água'], ...(gerir && desp.length ? [['despesca', 'Despesca']] : []), ['registros', gerir ? 'Registros' : 'Lançamentos']];
   // ?aba=registros: atalho "Lançou errado?" da tela do tanque abre direto a lista de lançamentos
   let aba = /[?&]aba=registros(&|$)/.test(location.hash) ? 'registros' : 'resumo';
+  // ?aba=despesca&editar=<id>: o "Colocar cliente e preço" da lista de lançamentos abre direto a janela desta despesca
+  const editarDesp = (location.hash.match(/[?&]editar=([\w-]{1,64})/) || [])[1];
+  if (/[?&]aba=despesca(&|$)/.test(location.hash) && abas.some(([k]) => k === 'despesca')) aba = 'despesca';
 
   // ração que falta até vender (ou passar de fase), pela tabela de alimentação, e a ração certa agora (só lote ativo)
   const blocoRacaoAteVender = () => {
@@ -380,7 +383,8 @@ export async function renderRelatorioLote(ctx, el, id) {
           ${d.preco_kg != null ? linhaNum('Preço de venda', `${fmtBRL(d.preco_kg)}/kg`, d.comprador ? esc(d.comprador) : '') : d.comprador ? linhaNum('Comprador', esc(d.comprador)) : ''}
           ${i.receita != null ? linhaNum('Receita', fmtBRL(i.receita), `${fmtNum(i.kgVendido, 0)} kg ${i.receitaSobre} × ${fmtBRL(d.preco_kg)}`) : ''}
         </ul>
-        <button class="btn no-print" type="button" data-pdf-desp="${esc(d.id)}">Gerar PDF desta despesca</button></div></section>`;
+        <div class="acoes no-print">${gerir && ('preco_kg' in d || d.vendaGerente) ? `<button class="btn" type="button" data-edit="despescas:${esc(d.id)}">${d.comprador ? 'Corrigir cliente e preço' : 'Colocar cliente e preço'}</button>` : ''}
+        <button class="btn" type="button" data-pdf-desp="${esc(d.id)}">Gerar PDF desta despesca</button></div></div></section>`;
     };
     return `${desp.length > 1 ? `<div class="card destaques3">${destaque('Peixes retirados', fmtInt(c.despescados), `em ${fmtInt(desp.length)} despescas`)}${destaque('Peso bruto retirado', unid(fmtNum(c.pesoDespescado, 0), 'kg'), '')}${c.receita != null ? destaque('Receita', fmtBRL(c.receita), c.despescasSemPreco ? `falta o preço em ${fmtInt(c.despescasSemPreco)}` : '') : ''}</div>` : ''}${[...desp].reverse().map(cartao).join('')}`;
   };
@@ -552,12 +556,16 @@ export async function renderRelatorioLote(ctx, el, id) {
           { nome: 'bruto', rotulo: 'Peso total bruto (kg)', tipo: 'text', valor: d.peso_bruto_kg, inputmode: 'decimal' },
           { nome: 'liquido', rotulo: 'Peso total líquido (kg, opcional)', tipo: 'text', valor: d.peso_liquido_kg ?? '', inputmode: 'decimal' },
           ...('preco_kg' in d ? [{ nome: 'preco', rotulo: 'Preço de venda por kg (opcional)', tipo: 'text', valor: moedaCampo(d.preco_kg), prefixo: 'R$', inputmode: 'decimal', maxlength: '10' },
-            { nome: 'comprador', rotulo: 'Comprador (opcional)', tipo: 'text', valor: d.comprador || '', maxlength: 80 }] : [])],
+            { nome: 'comprador', rotulo: 'Comprador (opcional)', tipo: 'text', valor: d.comprador || '', maxlength: 80 }]
+            // gerente (sql/53): digita preço e comprador; não vê o preço já lançado, e deixar vazio mantém o que estava
+            : d.vendaGerente ? [{ nome: 'comprador', rotulo: 'Comprador (cliente)', tipo: 'text', valor: d.comprador || '', maxlength: 80 },
+              { nome: 'preco', rotulo: 'Preço de venda por kg (opcional)', tipo: 'text', valor: '', prefixo: 'R$', inputmode: 'decimal', maxlength: '10',
+                ajuda: d.temPreco ? 'O dono já tem o preço desta despesca. Deixe vazio para manter.' : 'O preço vai para o dono. O valor total só o dono vê.' }] : [])],
         validar: (v) => dataOk(v.data) || (Number.isInteger(num(v.qtd)) && num(v.qtd) >= 1 ? null : 'Informe quantos peixes saíram (número inteiro).') || pesoOk(v.bruto) || pesoOk(v.liquido) || (numDecimal(v.bruto) > 0 ? null : 'Informe o peso bruto em kg.')
           || (String(v.liquido ?? '').trim() === '' || (numDecimal(v.liquido) > 0 && numDecimal(v.liquido) <= numDecimal(v.bruto)) ? null : 'O peso líquido deve ser maior que zero e até o peso bruto.')
           || (String(v.preco ?? '').trim() === '' || (numMoeda(v.preco) > 0 && numMoeda(v.preco) <= 1000) ? null : 'Confira o preço de venda por kg, ou deixe em branco.'),
         conferir: (v) => conferirPeso(num(v.qtd), numDecimal(v.bruto), v.data, null),
-        montar: (v) => ({ data: v.data, quantidade: num(v.qtd), peso_bruto_kg: numDecimal(v.bruto), peso_liquido_kg: String(v.liquido ?? '').trim() === '' ? null : numDecimal(v.liquido), ...('preco_kg' in d ? { preco_kg: String(v.preco ?? '').trim() === '' ? null : numMoeda(v.preco), comprador: String(v.comprador || '').trim() || null } : {}) }),
+        montar: (v) => ({ data: v.data, quantidade: num(v.qtd), peso_bruto_kg: numDecimal(v.bruto), peso_liquido_kg: String(v.liquido ?? '').trim() === '' ? null : numDecimal(v.liquido), ...('preco_kg' in d || d.vendaGerente ? { preco_kg: String(v.preco ?? '').trim() === '' ? null : numMoeda(v.preco), comprador: String(v.comprador || '').trim() || null } : {}) }),
       };
     }
     if (tab === 'mortalidade') {
@@ -576,6 +584,7 @@ export async function renderRelatorioLote(ctx, el, id) {
   }
   el.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { aba = b.dataset.aba; pintar(); }));
   pintar();
+  if (editarDesp && aba === 'despesca') { const b = painel.querySelector(`[data-edit="despescas:${editarDesp}"]`); if (b) { b.scrollIntoView({ block: 'center' }); b.click(); } }
 
   const bpdf = el.querySelector('#b-pdf');
   bpdf.addEventListener('click', async () => {

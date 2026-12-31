@@ -39,6 +39,10 @@ def rodar(pw, papel, liberada):
             if tab == 'tanques' and 'conversao_alimentar' in corpo: st['ca_tq'] = corpo['conversao_alimentar']
             return j([], 200)
         if '/rpc/' in path:
+            if tab == 'salvar_ajuste_tecnico':  # sql/52: ajustes da fazenda pela função (dono e gerente)
+                corpo = json.loads(req.post_data or '{}'); st['patches'].append(('fazendas', {corpo.get('p_campo'): corpo.get('p_valor')}))
+                if corpo.get('p_campo') == 'conversao_alimentar': st['ca_faz'] = corpo.get('p_valor')
+                return j(None)
             if tab == 'resumo_lotes': return j([{'lote_id': L, 'racao_kg': 9000, 'mortos': 500, 'despescados': 0, 'transferidos': 0, 'ultimo_peso_medio_kg': 0.8, 'racao_desde_bio_kg': st['desde'], 'ultima_biometria': '2026-11-10'}])
             return j([{'saldo_kg': 5000, 'consumo_7d_kg': 70}] if tab == 'saldo_racao' else False if tab == 'eh_admin' else None if tab in ('plano_atual', 'meu_suporte') else [])
         if tab == 'usuarios': return j(perfil if obj else [perfil])
