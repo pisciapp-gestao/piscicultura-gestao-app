@@ -45,6 +45,9 @@ export async function dadosDoDia(ctx, { mortes: comMortes = false, saldos: comSa
     saldos = sd; racao = rc; mortes = mt; agua = ag;
     if (rc) db.kvSet('racao14', rc).catch(() => {}); // sem sinal, "ração dada hoje" continua com o que já foi enviado
     if (ag) db.kvSet('agua14', ag).catch(() => {});
+    // antena sem dados (o celular diz "online" mas nada responde): usa a cópia guardada em vez de mostrar "sem ração hoje"
+    if (!rc) { const rg = await db.kvGet('racao14').catch(() => null); if (Array.isArray(rg)) racao = rg.filter((r) => r.data >= desde(13)); }
+    if (!ag) { const g2 = await db.kvGet('agua14').catch(() => null); if (Array.isArray(g2)) agua = g2.filter((r) => r.data >= desde(13)); }
   } else {
     const g = await ctx.api.resumoGuardado().catch(() => null);
     if (g) for (const r of g) resumo[r.lote_id] = r; else semDetalhe = true;

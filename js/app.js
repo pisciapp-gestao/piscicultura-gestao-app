@@ -77,14 +77,15 @@ function atualizarPill() {
   const n = state.pendentes;
   for (const pill of [document.getElementById('pill'), document.getElementById('pill-lateral')]) {
     if (!pill) continue;
-    if (off) { pill.textContent = n ? `Sem internet · ${plural(n, 'pendente', 'pendentes')}` : 'Sem internet'; pill.className = 'pill off'; }
-    else if (n) { pill.textContent = `${plural(n, 'pendente', 'pendentes')}`; pill.className = 'pill off'; }
-    else { pill.textContent = 'Online'; pill.className = 'pill'; }
+    const texto = off ? (n ? `Sem internet · ${plural(n, 'pendente', 'pendentes')}` : 'Sem internet') : n ? plural(n, 'pendente', 'pendentes') : 'Online';
+    if (pill.textContent !== texto) pill.textContent = texto; // só troca quando muda (o leitor de tela fala uma vez)
+    pill.className = off || n ? 'pill off' : 'pill';
   }
 }
 
 async function atualizarPendentes() {
-  const fila = await db.filaList();
+  let fila;
+  try { fila = await db.filaList(); } catch (e) { console.error('fila', e); return; } // armazenamento com problema: mantém o número anterior
   state.pendentes = state.perfil ? fila.filter((i) => i.registrado_por === state.perfil.id).length : fila.length;
   atualizarPill();
 }
@@ -119,11 +120,13 @@ function atualizarMarca() {
 }
 
 // ---------- sincronização ----------
-async function sincronizarAgora() {
+async function sincronizarAgora(forcar = false) {
   if (!client || !state.user || !state.perfil) return null;
   if (!navigator.onLine) return { semRede: true, enviados: 0, falhas: 0 };
   if (Date.now() < redeMortaAte && !(await testarRede())) return { semRede: true, enviados: 0, falhas: 0 };
-  const r = await sincronizar(client, state.perfil.id);
+  let r;
+  try { r = await sincronizar(client, state.perfil.id, { forcar }); }
+  catch (e) { console.error('sincronizar', e); return { semRede: false, enviados: 0, falhas: 0, erroAparelho: true }; } // IndexedDB com problema: não trava quem chamou
   if (r.ocupado) return r;
   state.semRede = !!r.semRede;
   await atualizarPendentes();
@@ -312,13 +315,13 @@ async function abrirApp(user) {
   ctx.api = api;
   let perfil = null;
   let daRede = false;
-  const guardado = await db.kvGet('perfil');
+  const guardado = await db.kvGet('perfil').catch(() => null);   // armazenamento bloqueado/cheio: segue como se não houvesse cópia
   const temGuardado = !!(guardado && guardado.id === user.id);
-  if (guardado && !temGuardado) { await db.kvDel('resumo'); await db.kvDel('racao14'); await db.kvDel('agua14'); } // outra conta neste aparelho
+  if (guardado && !temGuardado) { for (const k of ['resumo', 'racao14', 'agua14']) await db.kvDel(k).catch(() => {}); } // outra conta neste aparelho
   try {
     perfil = await (temGuardado ? comLimite(api.perfil(user.id), LIMITE_ABERTURA_MS) : api.perfil(user.id));
     daRede = true;
-    if (perfil) await db.kvSet('perfil', perfil);
+    if (perfil) await db.kvSet('perfil', perfil).catch(() => {});
   } catch (e) {
     const cache = guardado;
     if (temGuardado) { perfil = cache; state.semRede = true; redeMortaAte = Date.now() + JANELA_SEM_REDE_MS; } // sem rede: usa o perfil guardado
@@ -434,11 +437,7 @@ async function sair(forcar = false) {
   try { await client.auth.signOut(); } catch { /* ignora */ }
   // se estiver sem internet o signOut falha e a sessão local ficaria: limpa na mão
   try { Object.keys(localStorage).filter((k) => k.startsWith('sb-')).forEach((k) => localStorage.removeItem(k)); } catch { /* ignora */ }
-  await db.kvDel('perfil');
-  await db.kvDel('ref');
-  await db.kvDel('resumo');
-  await db.kvDel('racao14');
-  await db.kvDel('agua14');
+  for (const k of ['perfil', 'ref', 'resumo', 'racao14', 'agua14']) await db.kvDel(k).catch(() => {}); // sair funciona mesmo com o armazenamento com problema
   state.user = null; state.perfil = null; state.ref = { tanques: [], lotes: [] };
   saindo = false;
   mostrarLogin();
@@ -495,7 +494,7 @@ function montarShell() {
       <div class="marca"><span class="logo-sm"></span>
         <div><strong>${fazenda}</strong><small>${sup ? `Suporte · ` : ''}<button class="nome-toque" type="button" data-meu-nome title="Trocar o seu nome" aria-label="Trocar o seu nome"><span class="nome-txt" data-nome-txt>${esc(p.nome)}</span>${icone('lapis', 13)}</button>${sup ? '' : ` · ${papel}`}</small></div></div>
       ${state.admin && !adm ? `<a class="btn-clientes-ic" href="#/clientes" aria-label="Fazendas dos clientes" title="Fazendas dos clientes">${icone('admin', 20)}</a>` : ''}
-      <a id="pill" class="pill" href="#/pendencias"></a>
+      <a id="pill" class="pill" href="#/pendencias" aria-live="polite"></a>
     </header>
     ${faixa ? `<div class="faixa-cel">${faixa}</div>` : ''}
     <aside class="lateral" aria-label="Navegação">
@@ -658,11 +657,16 @@ function criarCliente() {
     if (Date.now() < redeMortaAte) return Promise.reject(semRedeErro());
     const ctrl = new AbortController();
     const leitura = (opts.method || 'GET') === 'GET' || LEITURA.test(String(url));
-    const timer = setTimeout(() => ctrl.abort(), leitura ? TIMEOUT_LEITURA_MS : TIMEOUT_REDE_MS);
+    let porTempo = false;
+    const timer = setTimeout(() => { porTempo = true; ctrl.abort(); }, leitura ? TIMEOUT_LEITURA_MS : TIMEOUT_REDE_MS);
     if (opts.signal) opts.signal.addEventListener('abort', () => ctrl.abort());
     return fetch(url, { ...opts, signal: ctrl.signal }).then(
       (r) => { redeMortaAte = 0; if (state.semRede) { state.semRede = false; atualizarPill(); } return r; },
-      (e) => { redeMortaAte = Date.now() + JANELA_SEM_REDE_MS; state.semRede = true; atualizarPill(); throw semRedeErro(); },
+      (e) => {
+        if (opts.signal && opts.signal.aborted && !porTempo) throw e;   // quem pediu cancelou: não é falta de sinal
+        if (!(porTempo && leitura)) { redeMortaAte = Date.now() + JANELA_SEM_REDE_MS; state.semRede = true; atualizarPill(); }
+        throw semRedeErro();
+      },
     ).finally(() => clearTimeout(timer));
   };
   return window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -674,7 +678,13 @@ function criarCliente() {
 async function iniciar() {
   iniciarSeg();
   iniciarSanfona(); // balões que abrem e fecham deslizam
-  if (SUPABASE_ANON_KEY.startsWith('COLE_') || !window.supabase) {
+  if (!window.supabase) {
+    // um arquivo do app não chegou (sinal fraco): mostra "Tentar de novo" (js/carga.js), não "configuração pendente"
+    if (typeof window.pisciCargaFalhou === 'function') window.pisciCargaFalhou();
+    else mostrarMensagem('O app não abriu', 'A internet pode estar fraca ou caiu no meio. O que você já lançou continua guardado no aparelho. Feche e abra o app de novo.', false);
+    return;
+  }
+  if (SUPABASE_ANON_KEY.startsWith('COLE_')) {
     mostrarMensagem('Configuração pendente', 'A chave do Supabase ainda não foi configurada neste app (js/config.js).', false);
     return;
   }
@@ -741,4 +751,10 @@ function avisarVersaoNova() {
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-iniciar();
+iniciar().catch((e) => {
+  console.error('iniciar', e);
+  const armazenamento = /IndexedDB|storage|quota|InvalidState|UnknownError|DataError/i.test(String((e && (e.name + ' ' + e.message)) || e));
+  mostrarMensagem('O app não abriu', armazenamento
+    ? 'O armazenamento deste aparelho está bloqueado ou cheio. Libere espaço (ou saia do modo anônimo) e abra de novo.'
+    : 'Feche e abra o app de novo. Se continuar, avise o suporte.');
+});

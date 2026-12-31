@@ -18,6 +18,7 @@ Marque com [x] ao concluir. Tudo aqui foi deixado de propósito para depois do c
 - [x] Cópia dos dados da fazenda: Mais > "Baixar cópia dos dados" (dono) gera um arquivo .json com tanques, lotes, lançamentos, compras, contagens e equipe.
 - [x] Importar a cópia: Mais > "Importar cópia" (dono) devolve o que estiver faltando, sem alterar o que já existe (sql/14: `importar_copia`, confere que cada registro é da fazenda de quem importa).
 - [x] Rodar `sql/14_conferencia_e_importar_copia.sql` no Supabase (conferido no banco no ar em 20/10/26).
+- [ ] Rodar `sql/48_copia_completa.sql` no Supabase (28/12/26): a importação da cópia passa a devolver rações, povoamentos extras e transferências (antes falhava inteira se as rações tivessem sido apagadas, e o lote de origem voltava com peixes a mais). A exportação já baixa as transferências.
 - [x] Registro de quem excluiu/alterou o quê, e lixeira com restaurar (sql/12; Mais > Histórico e lixeira, só o dono). Guarda 180 dias.
 - [x] Rodar `sql/12_historico_e_lixeira.sql` no Supabase (conferido no banco no ar em 20/10/26).
 

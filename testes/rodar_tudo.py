@@ -21,6 +21,13 @@ if not no_ar():
         time.sleep(0.3)
 
 resultados = []; repetidos = []
+# CI em paralelo: PARTE=2/3 roda só o 2º terço dos arquivos (os 3 terços juntos = tudo). Sem PARTE, roda tudo.
+_parte = os.environ.get('PARTE', '')
+_i, _n = (int(x) for x in _parte.split('/')) if _parte else (1, 1)
+_cont = [0]
+def minha_vez():
+    _cont[0] += 1
+    return (_cont[0] - 1) % _n == _i - 1
 def executar(cmd, cwd):
     env = dict(os.environ, PYTHONIOENCODING='utf-8')
     p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding='utf-8', errors='replace', env=env)
@@ -30,6 +37,7 @@ def executar(cmd, cwd):
     passou = p.returncode == 0 and not falhas and any('TUDO OK' in l or 'Nenhum vazamento' in l for l in final)
     return passou, falhas, saida
 def rodar(nome, cmd, cwd):
+    if not minha_vez(): return
     passou, falhas, saida = executar(cmd, cwd)
     # teste de tela que estoura o tempo de espera (máquina ocupada) ganha UMA segunda chance; falha de verificação não
     if not passou and not falhas and 'TimeoutError' in saida:

@@ -27,10 +27,18 @@ async function gravarVenda(client, despescaUuid, preco, comprador) {
   const f = await client.rpc('registrar_venda_despesca', { p_despesca: despescaUuid, p_preco: preco ?? null, p_comprador: comprador || null });
   if (!f.error) return;
   if (f.error.code !== 'PGRST202' && f.error.code !== '42883') throw new ErroApi(f.error);
-  const r = preco == null && !comprador
-    ? await client.from('despesca_vendas').delete().eq('despesca_uuid', despescaUuid)
+  const apagar = preco == null && !comprador;
+  const r = apagar
+    ? await client.from('despesca_vendas').delete().eq('despesca_uuid', despescaUuid).select('despesca_uuid')
     : await client.from('despesca_vendas').upsert({ despesca_uuid: despescaUuid, preco_kg: preco ?? null, comprador: comprador || null }, { onConflict: 'despesca_uuid' });
   if (r.error) throw new ErroApi(r.error);
+  if (apagar && !(r.data && r.data.length)) await conferirApagado(client, 'despesca_vendas', 'despesca_uuid', despescaUuid);
+}
+
+// nada apagado: ou já não existia (tudo certo) ou o banco não deixou (sem permissão)
+async function conferirApagado(client, tabela, coluna, valor) {
+  const { data, error } = await client.from(tabela).select(coluna).eq(coluna, valor).limit(1);
+  if (!error && data && data.length) throw new Error('Não foi possível excluir. Sem permissão para apagar este registro.');
 }
 
 export function criarApi(client) {
@@ -314,7 +322,8 @@ export function criarApi(client) {
       return !(error && (error.code === '42P01' || error.code === 'PGRST205'));
     },
     async encerrarLote(id) {
-      ok(await client.from('lotes').update({ ativo: false }).eq('id', id));
+      const d = ok(await client.from('lotes').update({ ativo: false }).eq('id', id).select('id'));
+      if (!d || !d.length) throw new Error('Não foi possível encerrar. Sem permissão para alterar este lote.');
     },
 
     // lançamentos já gravados no mesmo dia (para avisar de duplicidade ao lançar)
@@ -542,7 +551,8 @@ export function criarApi(client) {
     },
     async excluir(tabela, id) {
       if (!TABELAS_EXCLUIVEIS.has(tabela)) throw new Error('Tabela não permitida');
-      ok(await client.from(tabela).delete().eq('id', id));
+      const d = ok(await client.from(tabela).delete().eq('id', id).select('id'));
+      if (!d || !d.length) await conferirApagado(client, tabela, 'id', id);
     },
     // corrige um registro (dono/gerente; o funcionário só o que ele lançou hoje, sql/33; o RLS barra os demais sem dar erro, por isso confere se alguma linha mudou)
     async atualizar(tabela, id, campos) {
@@ -581,7 +591,8 @@ export function criarApi(client) {
       if (error) throw new Error(error.code === 'PGRST202' ? 'Falta atualizar o banco (sql/52) para o gerente cuidar da equipe.' : error.message || 'Não foi possível salvar');
     },
     async atualizarUsuario(id, campos) {
-      ok(await client.from('usuarios').update(campos).eq('id', id));
+      const d = ok(await client.from('usuarios').update(campos).eq('id', id).select('id'));
+      if (!d || !d.length) throw new Error('Não foi possível salvar. Sem permissão para alterar esta pessoa.');
     },
     // trocar o próprio nome (sql/44: vale para todo mundo). Sem o sql/44 só o dono consegue (direto na tabela).
     async meuNome(nome, meuId) {
@@ -638,7 +649,7 @@ export function criarApi(client) {
 
     // ----- cópia de segurança (dono): tudo o que a fazenda tem, tabela por tabela -----
     async exportarTudo() {
-      const tabelas = ['fazendas', 'usuarios', 'tanques', 'usuario_tanques', 'lotes', 'povoamentos', 'biometrias', 'mortalidade', 'despescas', 'despesca_vendas', 'manejos', 'qualidade_agua', 'custos_lote', 'despesas_gerais', 'racoes', 'racao_consumo', 'racao_estoque', 'racao_contagens'];
+      const tabelas = ['fazendas', 'usuarios', 'tanques', 'usuario_tanques', 'lotes', 'povoamentos', 'transferencias', 'biometrias', 'mortalidade', 'despescas', 'despesca_vendas', 'manejos', 'qualidade_agua', 'custos_lote', 'despesas_gerais', 'racoes', 'racao_consumo', 'racao_estoque', 'racao_contagens'];
       const out = { gerado_em: new Date().toISOString(), versao: 1, tabelas: {}, sem_acesso: [] };
       for (const t of tabelas) {
         try {

@@ -88,26 +88,40 @@ let envioAtual = null;
 // espera o envio em andamento terminar (o "Desfazer" precisa saber se o item ainda está na fila ou já foi para o banco)
 export const esperarEnvio = () => envioAtual || Promise.resolve();
 
-export function sincronizar(client, userId) {
+// forcar = toque em "Enviar agora": tenta também os que deram erro. Sem forcar, quem deu erro espera um tempo
+// (2 min, 4 min, 8 min... até 6 h) em vez de ser reenviado (e avisado) a cada 20 s para sempre.
+export function sincronizar(client, userId, { forcar = false } = {}) {
   if (rodando) return Promise.resolve({ ocupado: true, enviados: 0, falhas: 0, semRede: false, sessaoExpirada: false });
   rodando = true;
-  envioAtual = enviar(client, userId).finally(() => { rodando = false; envioAtual = null; });
+  envioAtual = enviar(client, userId, forcar).finally(() => { rodando = false; envioAtual = null; });
   return envioAtual;
 }
 
-async function enviar(client, userId) {
+const esperaErro = (n) => Math.min(6 * 3600e3, 60e3 * 2 ** Math.min(n || 1, 9));
+const aindaNaFila = async (u) => (await filaList()).some((i) => i.uuid_local === u);
+// marca erro só se a pessoa não descartou o item enquanto ele estava sendo enviado
+async function marcarErro(it, msg) {
+  if (!(await aindaNaFila(it.uuid_local))) return false;
+  it.status = 'erro'; it.erro = msg;
+  it.tentativas = (it.tentativas || 0) + 1;
+  it.proxima = Date.now() + esperaErro(it.tentativas);
+  await filaPut(it);
+  return true;
+}
+async function enviar(client, userId, forcar) {
   const r = { ocupado: false, enviados: 0, falhas: 0, semRede: false, sessaoExpirada: false };
   const tentados = new Set();
   try {
     // laço externo: pega também itens que entraram na fila enquanto sincronizava
     for (;;) {
-      const itens = (await filaList()).filter((i) => i.registrado_por === userId && !tentados.has(i.uuid_local));
+      const agora = Date.now();
+      const itens = (await filaList()).filter((i) => i.registrado_por === userId && !tentados.has(i.uuid_local)
+        && (forcar || i.status !== 'erro' || agora >= (i.proxima || 0)));
       if (!itens.length) break;
       for (const it of itens) {
         tentados.add(it.uuid_local);
         if (!TABELAS.has(it.tabela)) {
-          it.status = 'erro'; it.erro = 'Tipo de lançamento desconhecido';
-          await filaPut(it); r.falhas++;
+          if (await marcarErro(it, 'Tipo de lançamento desconhecido')) r.falhas++;
           continue;
         }
         let error = null, status = 0;
@@ -149,9 +163,7 @@ async function enviar(client, userId) {
             if (!error) await anotarNoResumo(it.tabela, it.payload); // a despesca entrou: o resumo já conta
             if (ehErroDeRede(ev) || sv >= 500 || sv === 408 || sv === 429) { r.semRede = true; return r; }
             if (ehErroDeSessao(ev)) { r.sessaoExpirada = true; return r; }
-            it.status = 'erro'; it.erro = 'A despesca foi enviada, mas o preço de venda não foi gravado: ' + traduzErro(ev);
-            it.tentativas = (it.tentativas || 0) + 1;
-            await filaPut(it); r.falhas++;
+            if (await marcarErro(it, 'A despesca foi enviada, mas o preço de venda não foi gravado: ' + traduzErro(ev))) r.falhas++;
             continue;
           }
         }
@@ -165,11 +177,7 @@ async function enviar(client, userId) {
         // Mantém o item como está (sem marcar erro) e tenta de novo mais tarde.
         if (ehErroDeRede(error) || status >= 500 || status === 408 || status === 429) { r.semRede = true; return r; }
         if (ehErroDeSessao(error)) { r.sessaoExpirada = true; return r; }
-        it.status = 'erro';
-        it.erro = traduzErro(error);
-        it.tentativas = (it.tentativas || 0) + 1;
-        await filaPut(it);
-        r.falhas++;
+        if (await marcarErro(it, traduzErro(error))) r.falhas++;
       }
     }
   } finally { /* rodando volta a false em sincronizar() */ }
