@@ -75,4 +75,4 @@ with sync_playwright() as pw:
             bt.first.click(); pg.wait_for_timeout(2500)
             checa(pg.locator('.dialogo form').count() == 1, 'voltar e tocar de novo em Cliente e preço abre a janela outra vez')
     b.close()
-print('TUDO OK' if ok else 'HOUVE FALHA')
+print('RESULTADO: TUDO OK' if ok else 'RESULTADO: HOUVE FALHA')
