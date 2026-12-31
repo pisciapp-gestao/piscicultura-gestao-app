@@ -66,5 +66,13 @@ with sync_playwright() as pw:
         bt.first.click(); pg.wait_for_selector('.dialogo form', timeout=15000); pg.wait_for_timeout(400)
         checa(pg.locator('.dialogo [name=comprador]').count() == 1, 'o botão abre direto a janela de cliente e preço desta despesca')
         pg.screenshot(path='meus_cliente_janela.png')
+        pg.fill('.dialogo [name=comprador]', 'Galpão Manaus'); pg.locator('.dialogo button[type=submit]').click(); pg.wait_for_timeout(2500)
+        checa(pg.locator('.dialogo form').count() == 0, 'depois de salvar, a janela não abre de novo')
+        rv = [x for t, x in est['posts'] if t == 'rpc_venda']
+        checa(rv and rv[-1]['comprador'] == 'Galpão Manaus', f'o cliente foi gravado {rv[-1:]}')
+        pg.go_back(); pg.wait_for_timeout(1500); bt = pg.locator('a:has-text("Cliente e preço")')
+        if bt.count():
+            bt.first.click(); pg.wait_for_timeout(2500)
+            checa(pg.locator('.dialogo form').count() == 1, 'voltar e tocar de novo em Cliente e preço abre a janela outra vez')
     b.close()
-print('TUDO OK' if ok else 'HOUVE FALHA')
+print('RESULTADO: TUDO OK' if ok else 'RESULTADO: HOUVE FALHA')

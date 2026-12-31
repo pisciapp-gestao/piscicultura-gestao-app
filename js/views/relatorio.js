@@ -156,6 +156,9 @@ export async function renderRelatorios(ctx, el) {
   });
 }
 
+// atalho "Cliente e preço" (?editar=): endereço já aberto, para a janela não reabrir quando a tela redesenha
+let editarJaAberto = '';
+
 export async function renderRelatorioLote(ctx, el, id) {
   el.innerHTML = '<p class="carregando">Montando relatório…</p>';
   if (!navigator.onLine) {
@@ -584,7 +587,7 @@ export async function renderRelatorioLote(ctx, el, id) {
   }
   el.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => { aba = b.dataset.aba; pintar(); }));
   pintar();
-  if (editarDesp && aba === 'despesca') { const b = painel.querySelector(`[data-edit="despescas:${editarDesp}"]`); if (b) { b.scrollIntoView({ block: 'center' }); b.click(); } }
+  if (editarDesp && aba === 'despesca' && editarJaAberto !== location.hash) { editarJaAberto = location.hash; /* abre uma vez só: depois de salvar, a tela redesenha e não reabre */ const b = painel.querySelector(`[data-edit="despescas:${editarDesp}"]`); if (b) { b.scrollIntoView({ block: 'center' }); b.click(); } }
 
   const bpdf = el.querySelector('#b-pdf');
   bpdf.addEventListener('click', async () => {

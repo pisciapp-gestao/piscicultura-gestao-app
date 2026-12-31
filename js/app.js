@@ -652,7 +652,7 @@ function apiSemSessao() {
   return new Proxy(api, { get: (t, k) => (k === 'resumoGuardado' ? t[k] : k === 'resumoLotes' ? t.resumoGuardado : typeof t[k] === 'function' ? falha : t[k]) });
 }
 function criarCliente() {
-  const LEITURA = /\/rest\/v1\/rpc\/(resumo_lotes|saldo_racao|consumo_diario|plano_atual|eh_admin|nomes_equipe|meu_suporte|acessos_suporte)|grant_type=refresh_token/;
+  const LEITURA = /\/rest\/v1\/rpc\/(resumo_lotes|saldo_racao|consumo_diario|plano_atual|eh_admin|nomes_equipe|meu_suporte|acessos_suporte|despesca_compradores)|grant_type=refresh_token/;
   const fetchComTimeout = (url, opts = {}) => {
     if (Date.now() < redeMortaAte) return Promise.reject(semRedeErro());
     const ctrl = new AbortController();

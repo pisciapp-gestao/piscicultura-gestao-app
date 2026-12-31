@@ -4,7 +4,7 @@
 // NÃO passam por aqui: os dados offline ficam no IndexedDB (js/db.js), não neste cache.
 // SHELL = o mínimo para abrir e lançar sem sinal (instala primeiro). DEPOIS = PDF, fontes do PDF e a
 // abertura 3D do peixe (~1,5 MB): baixados logo após a instalação, sem atrasar o app ficar pronto offline.
-const CACHE = 'piscicultura-shell-v178';
+const CACHE = 'piscicultura-shell-v180';
 const SHELL = [
   './',
   'index.html',
