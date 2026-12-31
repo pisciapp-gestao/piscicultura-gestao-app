@@ -1181,8 +1181,8 @@ table.cmp td b { font-weight: 600; }
 .tq-ultimo { display: block; margin-top: .2rem; font-size: .82rem; font-weight: 500; color: var(--alerta); }
 .tile .tile-fase { display: block; font-size: .75rem; font-weight: 400; color: var(--tinta-2); margin-top: .1rem; }
 /* Lançar com 5 abas: rolam de lado se não couberem, em vez de cortar o nome */
-.seg[style*="--n:5"], .seg[style*="--n:6"], .seg[style*="--n:7"] { display: flex; gap: 1rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none; } /* só desliza para o lado: no iPhone dava para arrastar as abas para baixo */
-.seg[style*="--n:5"], .seg[style*="--n:6"], .seg[style*="--n:7"] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent); scroll-padding-inline: 2rem; }
+.seg[style*="--n:5"], .seg[style*="--n:6"], .seg[style*="--n:7"] { display: flex; gap: .7rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; touch-action: pan-x; scrollbar-width: none; } /* só desliza para o lado: no iPhone dava para arrastar as abas para baixo */
+.seg.transborda[style*="--n:5"], .seg.transborda[style*="--n:6"], .seg.transborda[style*="--n:7"] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 2rem), transparent); scroll-padding-inline: 2rem; }
 .seg[style*="--n:5"]::-webkit-scrollbar, .seg[style*="--n:6"]::-webkit-scrollbar, .seg[style*="--n:7"]::-webkit-scrollbar { display: none; }
 .seg[style*="--n:5"] > button, .seg[style*="--n:6"] > button, .seg[style*="--n:7"] > button { flex: 1 0 auto; font-size: .86rem; padding-inline: .1rem; }
 /* manejo: na ração ou na água lado a lado; dose e unidade na mesma linha */
@@ -1724,6 +1724,10 @@ body[data-pagina="placa"] #root > .carregando { margin: 1rem; }
 .cli-urgente { background: rgba(198, 40, 40, .10); color: #b3261e; box-shadow: inset 0 0 0 1.5px rgba(198, 40, 40, .85); }
 
 /* app não abriu (js/carga.js): tentar de novo */
+.carga-lenta { visibility: hidden; text-align: center; margin: 1.5rem 0; color: var(--tinta-2); animation: carga-aparece 0s 30s forwards; }
+.carga-lenta a { display: inline-block; min-height: 44px; line-height: 44px; padding: 0 .8rem; font-weight: 600; }
+/* sem JavaScript nenhum (até o js/carga.js não chegou): depois de 30 s aparece o link para recarregar */
+@keyframes carga-aparece { to { visibility: visible; } }
 .carga-falhou { max-width: 26rem; margin: 18vh auto 0; padding: 1.6rem 1.4rem; text-align: center; display: flex; flex-direction: column; gap: .8rem; }
 .carga-falhou h1 { margin: 0; font-size: 1.35rem; }
 .carga-falhou p { margin: 0; color: var(--tinta-2); line-height: 1.45; }

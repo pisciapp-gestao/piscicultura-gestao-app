@@ -880,10 +880,16 @@ export async function renderLancar(ctx, el, params = {}) {
     // possível lançamento duplicado (dois toques, ou duas pessoas lançando o mesmo)
     const btn = f.querySelector('button[type=submit]');
     btn.disabled = true;
+    // sinal fraco: a conferência pode levar até 2,5 s; o botão mostra que está trabalhando (não parece travado)
+    const rotuloBtn = btn.textContent;
+    const soltar = () => { btn.disabled = false; btn.textContent = rotuloBtn; btn.removeAttribute('aria-busy'); };
+    btn.textContent = 'Salvando…'; btn.setAttribute('aria-busy', 'true');
     const parecido = await acharParecido(tipo, payload);
     if (parecido) {
+      btn.textContent = rotuloBtn;
       const ok = await confirmar({ titulo: 'Isso já foi lançado?', texto: `${parecido} Lançar de novo mesmo assim?`, ok: 'Lançar mesmo assim', cancelar: 'Não lançar' });
-      if (!ok) { btn.disabled = false; return; }
+      if (!ok) { soltar(); return; }
+      btn.textContent = 'Salvando…';
     }
     const criadoEm = new Date().toISOString();
     try {
@@ -894,7 +900,7 @@ export async function renderLancar(ctx, el, params = {}) {
       db.kvSet('ultimoTanque', selTanque.value).catch(() => {}); // opcional: se falhar, o lançamento já está guardado (não pode parecer que não salvou)
       if (payload.lote_id && (tipo === 'mortalidade' || tipo === 'despesca')) salvosAqui.push({ uuid: id, lote_id: payload.lote_id, q: Number(payload.quantidade) || 0, quando: Date.now() });
     } catch (e) {
-      btn.disabled = false;
+      soltar();
       return mostrarErro('Não foi possível salvar no aparelho: ' + (e && e.message ? e.message : 'armazenamento indisponível'));
     }
     if (tipo === 'manejo') { // últimos produtos usados, para não digitar de novo

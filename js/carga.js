@@ -13,7 +13,7 @@
     var root = document.getElementById('root');
     if (!root) return;
     // o app já desenhou alguma tela: não atrapalha (vale também para scripts baixados depois, como o do PDF sem sinal)
-    if (!inicial || !inicial.isConnected) return;
+    if (motivo !== 'app' && (!inicial || !inicial.isConnected)) return;
     mostrado = true;
     var n = Number(sessionStorage.getItem(CHAVE) || 0);
     root.innerHTML =
@@ -37,6 +37,9 @@
       } else fim();
     });
   }
+
+  // o app avisa que não consegue abrir (ex.: vendor/supabase.js não chegou)
+  window.pisciCargaFalhou = function () { mostrar('app'); };
 
   // conta o tempo já aqui (o #root vem antes deste script): com um arquivo pendurado o navegador
   // nunca termina de abrir a página, e o DOMContentLoaded/load não chegariam

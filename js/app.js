@@ -678,7 +678,13 @@ function criarCliente() {
 async function iniciar() {
   iniciarSeg();
   iniciarSanfona(); // balões que abrem e fecham deslizam
-  if (SUPABASE_ANON_KEY.startsWith('COLE_') || !window.supabase) {
+  if (!window.supabase) {
+    // um arquivo do app não chegou (sinal fraco): mostra "Tentar de novo" (js/carga.js), não "configuração pendente"
+    if (typeof window.pisciCargaFalhou === 'function') window.pisciCargaFalhou();
+    else mostrarMensagem('O app não abriu', 'A internet pode estar fraca ou caiu no meio. O que você já lançou continua guardado no aparelho. Feche e abra o app de novo.', false);
+    return;
+  }
+  if (SUPABASE_ANON_KEY.startsWith('COLE_')) {
     mostrarMensagem('Configuração pendente', 'A chave do Supabase ainda não foi configurada neste app (js/config.js).', false);
     return;
   }
