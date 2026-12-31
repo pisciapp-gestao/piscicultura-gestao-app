@@ -54,7 +54,7 @@ export async function renderMeus(ctx, el) {
     const [tom, rot] = p ? SITUACAO_PEDIDO[p.status] || ['', ''] : [];
     let acao = '';
     if (min) acao = `<button type="button" class="btn mini" data-desfazer="${esc(it.chave)}">${icone('desfazer', 18)} Desfazer (${min} min)</button>`;
-    else if (it.onde === 'banco' && it.tabela === 'despescas' && gerir && lote && it.payload.id) acao = `<a class="btn mini" href="#/relatorio/${esc(lote)}?aba=despesca&editar=${esc(it.payload.id)}">Cliente e preço</a>`;
+    else if (it.onde === 'banco' && it.tabela === 'despescas' && gerir && lote && it.payload.id) acao = `<a class="btn mini" href="#/relatorio/${esc(lote)}?aba=despesca&editar=${esc(it.payload.id)}&t=${Date.now()}">Cliente e preço</a>`;
     else if (enviado && lote && (doDia || gerir)) acao = `<a class="btn mini" href="#/relatorio/${esc(lote)}?aba=registros">Corrigir</a>`;
     else if (enviado && p && p.status === 'pendente') acao = `<button type="button" class="btn mini" data-cancelar-pedido="${esc(p.id)}">Cancelar pedido</button>`;
     else if (enviado && pedidos && podePedirCorrecao(it.tabela) && it.payload.data >= menosDias(hoje, DIAS_PEDIR_CORRECAO)) acao = `<button type="button" class="btn mini" data-pedir="${esc(it.chave)}">Pedir correção</button>`;
